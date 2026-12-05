@@ -37,6 +37,44 @@ const MS_input = {
 };
 const MS_note = { fontSize: 14, color: 'var(--ink-mute)', textAlign: 'center', margin: 0 };
 
+function useCoins() {
+  const [coins, setCoins] = React.useState(Coins.balance());
+  React.useEffect(() => Coins.subscribe(setCoins), []);
+  return coins;
+}
+
+function CoinPill() {
+  const coins = useCoins();
+  return (
+    <span data-coins style={{
+      display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0, padding: '3px 10px', borderRadius: 999,
+      border: '1px solid var(--coin)', background: 'var(--paper)', color: 'var(--ink)',
+      fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: 14, lineHeight: '20px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
+    }}>
+      <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--coin)', flexShrink: 0 }} />
+      코인 {MS_num(coins)}
+    </span>
+  );
+}
+
+// Coins.lastError() belongs to the operation whose promise just resolved, so read it in the first then
+const coinStatus = p => p.then(value => ({ value, ok: !Coins.lastError() }));
+const CN_grants = {};
+function grantCoins(key, label, run) {
+  const g = CN_grants[key] || (CN_grants[key] = { lines: [], error: false, seen: {}, chain: Promise.resolve() });
+  if (label && !g.seen[label]) {
+    g.seen[label] = true;
+    g.chain = g.chain.then(async () => {
+      const { value, ok } = await run();
+      if (!ok) g.error = true;
+      else if (value > 0) g.lines.push([label, value]);
+    });
+  }
+  return g.chain.then(() => ({ lines: [...g.lines], error: g.error }));
+}
+const earnCoins = (amount, reason) => () => coinStatus(Coins.earn(amount, reason)).then(r => ({ ok: r.ok, value: amount }));
+const claimDailyCoins = () => coinStatus(Coins.claimDaily());
+
 function MS_Title() {
   return (
     <div style={{ textAlign: 'center', marginBottom: 16 }}>
@@ -179,7 +217,10 @@ function MainScreen({ user, offline = false, store, onStart, onBuy, onLogin, onL
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--ink)' }}>
             스테이지 {MS_num(p.level)} <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--ink-soft)' }}>{MS_THEME_NAMES[GateStage.theme(p.level)]}</span>
           </span>
-          <span data-tokens style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>토큰 {MS_num(p.tokens)}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+            <span data-tokens style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>토큰 {MS_num(p.tokens)}</span>
+            <CoinPill />
+          </span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <MS_Stat label="최고 스테이지" value={p.level > 1 ? MS_num(p.level - 1) : '-'} />
@@ -215,10 +256,10 @@ function MainScreen({ user, offline = false, store, onStart, onBuy, onLogin, onL
             <PrimaryButton variant="ghost" onClick={() => setAskName(true)} disabled={offline}>게스트로 시작</PrimaryButton>
           </div>
         )}
-        {!store.persistent && !store.loading && !store.loadFailed && <p data-note="login" style={MS_note}>로그인하면 진행이 저장됩니다</p>}
+        {(!store.persistent || !Coins.persistent()) && !store.loading && !store.loadFailed && <p data-note="login" style={MS_note}>로그인하면 진행과 코인이 저장됩니다</p>}
       </div>
     </ScreenPage>
   );
 }
 
-Object.assign(window, { PrimaryButton, ScreenPage, MainScreen, UpgradeList, StoreNotes, MS_THEME_NAMES, MS_num });
+Object.assign(window, { PrimaryButton, ScreenPage, MainScreen, UpgradeList, StoreNotes, MS_THEME_NAMES, MS_num, CoinPill, useCoins, coinStatus, grantCoins, earnCoins, claimDailyCoins });

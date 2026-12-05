@@ -4,6 +4,7 @@ const SC_GLOBAL_COLORS = ['ink', 'paper', 'accent', 'accent-deep', 'good', 'dang
 const SC_THEME_COLORS = ['sky-top', 'sky-horizon', 'sky-glow', 'fog', 'ground', 'rail', 'lane', 'lane-edge', 'prop-a', 'prop-b', 'prop-c'];
 const SC_GOOD_OPS = { '+': true, '*': true };
 const SC_FIGURE = 0.72;
+const SC_GATE_FADE_S = 0.3;
 
 let SC_support = null;
 function SC_canUse3D() {
@@ -409,7 +410,7 @@ function SC_createWorld(canvas, overlay, colors) {
     const posts = new THREE.InstancedMesh(postGeo, railMat, st.gates.length * 3);
     const bars = new THREE.InstancedMesh(barGeo, railMat, st.gates.length);
     posts.frustumCulled = bars.frustumCulled = false;
-    gateRows = { posts, bars, hidden: st.gates.map(() => false) };
+    gateRows = { posts, bars, hidden: st.gates.map(() => 1) };
     gateMats = st.gates.map((gate, i) => {
       const z = -gate.y;
       [-1, 0, 1].forEach((k, j) => { dummy.position.set(k * SC_ROAD_W / 2, 1.4, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); posts.setMatrixAt(i * 3 + j, dummy.matrix); });
@@ -424,6 +425,7 @@ function SC_createWorld(canvas, overlay, colors) {
         panel.position.set((side === 'left' ? -1 : 1) * SC_ROAD_W / 4, 1.3, z);
         g.add(panel);
         mats[side] = mat;
+        mats[side + 'Panel'] = panel;
       }
       return mats;
     });
@@ -560,22 +562,27 @@ function SC_createWorld(canvas, overlay, colors) {
       enemy -= k;
     }
 
-    while (seenPassed < run.passed) { passedRows[seenPassed] = true; seenPassed++; }
+    while (seenPassed < run.passed) { passedRows[seenPassed] = { at: time, side: run.x < 0.5 ? 'left' : 'right' }; seenPassed++; }
     let rowsChanged = false;
     for (let i = 0; i < gateMats.length; i++) {
-      // A row fades out as it nears the crowd so it never covers the crowd or the HUD.
-      const ahead = st.gates[i].y - run.y;
-      const near = Math.min(1, Math.max(0, (ahead - 1.5) / 4.5));
+      // Opaque until the crowd passes through; then the chosen panel pulses and the row fades out.
+      // Figures draw after the panels (renderOrder) and the count label is DOM, so a panel never hides them.
       const f = passedRows[i];
+      const t = f ? (time - f.at) / SC_GATE_FADE_S : 0;
+      const alpha = Math.max(0, 1 - t);
       const m = gateMats[i];
-      m.left.opacity = m.right.opacity = f ? 0 : near;
-      const hide = near === 0 || !!f;
-      if (hide !== gateRows.hidden[i]) {
-        gateRows.hidden[i] = hide;
+      m.left.opacity = m.right.opacity = alpha;
+      m.leftPanel.scale.setScalar(1);
+      m.rightPanel.scale.setScalar(1);
+      if (f && alpha > 0) m[f.side + 'Panel'].scale.setScalar(1 + 0.18 * Math.sin(Math.PI * Math.min(1, t * 2)));
+      m.leftPanel.visible = m.rightPanel.visible = alpha > 0;
+      const shown = Math.round(alpha * 20) / 20;
+      if (shown !== gateRows.hidden[i]) {
+        gateRows.hidden[i] = shown;
         rowsChanged = true;
         const z = -st.gates[i].y;
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(hide ? 0 : 1);
+        dummy.scale.set(shown, shown, shown);
         [-1, 0, 1].forEach((k, j) => { dummy.position.set(k * SC_ROAD_W / 2, 1.4, z); dummy.updateMatrix(); gateRows.posts.setMatrixAt(i * 3 + j, dummy.matrix); });
         dummy.position.set(0, 2.8, z);
         dummy.updateMatrix();

@@ -39,7 +39,7 @@ async function ensureUserDocument(user) {
     try {
         const userSnap = await userRef.get();
         if (!userSnap.exists) {
-            await userRef.set({ gameNickname: null });
+            await userRef.set({ gameNickname: null }, { merge: true });
         }
     } catch (e) {
         console.error("Error ensuring user document:", e);

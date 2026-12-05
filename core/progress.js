@@ -35,6 +35,8 @@
     };
   }
 
+  const doubleReward = (p, earned) => ({ ...p, tokens: p.tokens + (Number.isFinite(earned) && earned > 0 ? Math.floor(earned) : 0) });
+
   function buy(p, key) {
     const u = UPGRADES[key];
     if (!u) return null;
@@ -58,7 +60,7 @@
     };
   }
 
-  const api = { UPGRADES, fresh, price, startAt, armorAt, incomeAt, startCount, armor, incomeFactor, reward, rewardDetail, applyResult, buy, normalize };
+  const api = { UPGRADES, fresh, price, startAt, armorAt, incomeAt, startCount, armor, incomeFactor, reward, rewardDetail, applyResult, doubleReward, buy, normalize };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GateProgress = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -14,7 +14,11 @@ function App() {
       setUser(isGuest && currentUser ? { uid: currentUser.uid, name: currentUser.displayName, guest: true } : null);
     }
   }) : undefined, []);
-  React.useEffect(() => { ProgressStore.setIdentity(user && { uid: user.uid, guest: user.guest }); }, [user && user.uid, user && user.guest]);
+  React.useEffect(() => {
+    ProgressStore.setIdentity(user && { uid: user.uid, guest: user.guest });
+    Coins.refresh();
+  }, [user && user.uid, user && user.guest]);
+  const doublingRef = React.useRef(null);
 
   const playing = screen === 'game';
   React.useEffect(() => {
@@ -26,17 +30,36 @@ function App() {
 
   const startGame = () => {
     const p = ProgressStore.get().progress;
-    setRun(r => ({ key: (r ? r.key : 0) + 1, stage: p.level, startCount: GateProgress.startCount(p), armor: GateProgress.armor(p) }));
+    setRun(r => ({ key: (r ? r.key : 0) + 1, id: Date.now() + ':' + Math.random().toString(36).slice(2, 8), stage: p.level, startCount: GateProgress.startCount(p), armor: GateProgress.armor(p) }));
     setScreen('game');
   };
   const toMain = () => setScreen('main');
   const buy = key => ProgressStore.commit(p => GateProgress.buy(p, key));
 
   const handleFinish = report => {
+    const id = run.id;
     const detail = GateProgress.rewardDetail(ProgressStore.get().progress, report);
     ProgressStore.commit(p => GateProgress.applyResult(p, report));
-    setResult({ report, detail });
+    setResult({ id, owner: ProgressStore.get().owner, report, detail, earned: null, double: null });
     setScreen('result');
+    if (!report.won) return;
+    grantCoins(id, '스테이지 승리', earnCoins(CoinRules.reward('gaterun', { won: true }), 'gaterun-win'));
+    grantCoins(id, '오늘의 첫 판', claimDailyCoins).then(earned => setResult(x => (x && x.id === id ? { ...x, earned } : x)));
+  };
+
+  const setDouble = (id, double) => setResult(x => (x && x.id === id ? { ...x, double } : x));
+  const doubleTokens = async () => {
+    const r = result;
+    if (!r || r.double === 'done' || doublingRef.current === r.id) return;
+    doublingRef.current = r.id;
+    setDouble(r.id, 'busy');
+    const price = CoinRules.price('gaterun', 'double');
+    const paid = await Coins.spend(price, 'gaterun-double');
+    // commit applies in memory first; a failed remote save only raises the save-failed note
+    const next = paid && ProgressStore.get().owner === r.owner ? ProgressStore.commit(p => GateProgress.doubleReward(p, r.detail.total)) : null;
+    if (paid && !next) Coins.earn(price, 'gaterun-double-refund');
+    doublingRef.current = next ? r.id : null;
+    setDouble(r.id, next ? 'done' : 'failed');
   };
 
   const handleGuest = async name => {
@@ -63,7 +86,7 @@ function App() {
   if (screen === 'game' && run) {
     content = <GameScreen key={run.key} stage={run.stage} startCount={run.startCount} armor={run.armor} onFinish={handleFinish} onQuit={toMain} />;
   } else if (screen === 'result' && result) {
-    content = <ResultScreen result={result} store={store} offline={!FIREBASE_READY} onNext={startGame} onMain={toMain} onBuy={buy} />;
+    content = <ResultScreen result={result} store={store} offline={!FIREBASE_READY} canDouble={store.owner === result.owner} onDouble={doubleTokens} onNext={startGame} onMain={toMain} onBuy={buy} />;
   } else {
     content = (
       <MainScreen
