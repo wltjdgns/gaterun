@@ -16,7 +16,6 @@ const FB_offline = () => new Error('서버에 연결할 수 없습니다.');
 
 var currentUser = null;
 var isGuest = false;
-var guestGaterunRecords = null;
 
 // 인증 상태 감시 (글로벌 상태만 유지)
 if (FIREBASE_READY) auth.onAuthStateChanged((user) => {
@@ -31,7 +30,6 @@ if (FIREBASE_READY) auth.onAuthStateChanged((user) => {
 
 // 게스트 세션 초기화 (React에서 호출)
 window.resetGuestSession = () => {
-    guestGaterunRecords = null;
     isGuest = false;
     currentUser = null;
 };
@@ -106,36 +104,5 @@ window.logout = async () => {
         }
     } catch (error) {
         console.error("Logout failed:", error);
-    }
-};
-
-window.saveGaterunRecord = async ({ stage, peak }) => {
-    if (!FIREBASE_READY || !currentUser) return false;
-    try {
-        if (isGuest) {
-            guestGaterunRecords = GameRecords.merge(guestGaterunRecords, { stage, peak });
-            return true;
-        }
-        const ref = db.collection('users').doc(currentUser.uid);
-        const snap = await ref.get();
-        const prev = snap.exists ? snap.data().gaterunRecords : undefined;
-        await ref.set({ gaterunRecords: GameRecords.merge(prev, { stage, peak }) }, { merge: true });
-        return true;
-    } catch (e) {
-        console.error("Failed to save gaterun record:", e);
-        return false;
-    }
-};
-
-window.fetchGaterunRecords = async () => {
-    if (!FIREBASE_READY) return null;
-    try {
-        if (!currentUser) return {};
-        if (isGuest) return { ...guestGaterunRecords };
-        const snap = await db.collection('users').doc(currentUser.uid).get();
-        return (snap.exists && snap.data().gaterunRecords) || {};
-    } catch (e) {
-        console.error("Failed to fetch gaterun records:", e);
-        return null;
     }
 };

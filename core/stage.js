@@ -10,7 +10,8 @@
     return Math.min(CAP, Math.max(0, Math.floor(r)));
   }
 
-  // Every op is monotone in the count and no choice limits a later one, so the locally better side is optimal.
+  // Every op is monotone in the count and no choice limits a later one, so the locally better side is optimal
+  // (the test checks it against the maximum of pathCounts).
   function bestPath(stage, start) {
     let c = start;
     return stage.gates.map(g => {
@@ -43,15 +44,27 @@
     return c;
   }
 
-  function winningPaths(stage, start) {
-    let wins = 0;
-    const k = stage.gates.length;
-    for (let m = 0; m < 2 ** k; m++) {
-      let c = start;
-      for (let i = 0; i < k && c > 0; i++) c = applyGate(c, stage.gates[i][(m >> i) & 1 ? 'right' : 'left']);
-      if (c > stage.enemy) wins++;
+  // Reachable counts after every gate with the number of paths reaching each; 0 is absorbing.
+  function pathCounts(stage, start) {
+    let cur = new Map([[start, 1]]);
+    for (const g of stage.gates) {
+      const next = new Map();
+      for (const [c, k] of cur) {
+        if (c === 0) { next.set(0, (next.get(0) || 0) + 2 * k); continue; }
+        for (const side of ['left', 'right']) {
+          const r = applyGate(c, g[side]);
+          next.set(r, (next.get(r) || 0) + k);
+        }
+      }
+      cur = next;
     }
-    return wins;
+    return cur;
+  }
+
+  function winningShare(stage, start) {
+    let wins = 0, all = 0;
+    for (const [c, k] of pathCounts(stage, start)) { all += k; if (c > stage.enemy) wins += k; }
+    return wins / all;
   }
 
   function mulberry32(a) {
@@ -89,12 +102,13 @@
   const GROWS = new Set(['addSub', 'addAdd', 'addMul', 'mulDiv']);
   const SHRINKS = new Set(['subDiv', 'divDiv']);
 
-  function build(n, start, attempt) {
+  function build(n, attempt) {
+    const start = START;
     const rng = mulberry32((Math.imul(n, 2654435761) + Math.imul(attempt + 1, 40503)) >>> 0);
     const u = (a, b) => a + (b - a) * rng();
     const pick = arr => arr[Math.floor(rng() * arr.length)];
     const d = Math.min(1, (n - 1) / 30);
-    const count = Math.min(14, 4 + Math.floor((n - 1) / 3));
+    const count = Math.min(24, 8 + Math.floor((n - 1) / 2));
     const speed = Math.min(12, 6 + 0.2 * (n - 1));
     const target = Math.min(600, 30 * 1.08 ** (n - 1));
     const traps = {};
@@ -108,17 +122,10 @@
       traps[b] = killLeft ? 'right' : 'left';
     }
 
-    // How many ÷|÷ pairs still fit from gate `from` on: never at gate 0, never on traps, never two in a row.
-    const divSlots = (from, lastDiv) => {
-      let slots = 0, prev = lastDiv ? from - 1 : -2;
-      for (let j = Math.max(from, 1); j < count; j++) if (!traps[j] && j !== prev + 1) { slots++; prev = j; }
-      return slots;
-    };
-
     // Stages 1-2 show × early (an attractive option) and stage 2 a ÷ to avoid; stage 1 has no ÷.
     const early = {};
     if (n <= 2) {
-      const slots = n === 1 ? [1, 2, 3] : [0, 1, 2, 3];
+      const slots = n === 1 ? [1, 2, 3] : [0, 1, 2, 3, 4];
       early[slots.splice(Math.floor(rng() * slots.length), 1)[0]] = 'addMul';
       if (n === 2) early[slots[Math.floor(rng() * slots.length)]] = 'addDiv';
     }
@@ -126,7 +133,8 @@
     const gates = [], after = [];
     let lo = START, growth = 1, prevDiv = false, lazy = { left: start, right: start };
     for (let i = 0; i < count; i++) {
-      const c = Math.max(2, lo);
+      const want = START * (target / START) ** ((i + 1) / count);
+      const c = Math.max(2, Math.min(lo, 1.5 * want));
       let pair, factor;
       if (traps[i]) {
         const good = gate('+', nice(2 + c * u(0.2, 0.6)));
@@ -135,11 +143,10 @@
         factor = 1;
         prevDiv = false;
       } else {
-        const want = START * (target / START) ** ((i + 1) / count);
         const fits = k => {
           const div = k === 'divDiv';
           if (div && (i === 0 || prevDiv)) return false;
-          return growth * PAIRS[k][1] <= MAX_GROWTH && Math.log2(growth * PAIRS[k][1]) <= divSlots(i + 1, div);
+          return growth * PAIRS[k][1] <= MAX_GROWTH;
         };
         const names = early[i] ? [early[i]] : n === 1 && i === 0 ? ['addAdd'] : n <= 2 ? ['addSub', 'addAdd'] : Object.keys(PAIRS).filter(k => k !== 'addDiv' && fits(k));
         const weights = names.map(k => PAIRS[k][0](d) * (lo > 1.3 * want && GROWS.has(k) ? 0.1 : lo < 0.7 * want && SHRINKS.has(k) ? 0.05 : 1));
@@ -161,7 +168,7 @@
     const hazards = [];
     if (n >= 2) {
       const slots = Array.from({ length: count - 1 }, (_, i) => i);
-      const total = Math.min(Math.floor(count / 2), 1 + Math.floor((n - 2) / 5));
+      const total = Math.min(Math.floor(count / 2), 1 + Math.floor((n - 2) / 3));
       for (let k = 0; k < total; k++) {
         const i = slots.splice(Math.floor(rng() * slots.length), 1)[0];
         const length = 0.4 * GAP;
@@ -175,36 +182,27 @@
     const best5 = bestOutcome(stage, START);
     const lazyMax = n >= 3 ? Math.max(laziestOutcome(stage, start, 'left'), laziestOutcome(stage, start, 'right')) : 0;
     stage.enemy = Math.max(1, Math.floor((n <= 2 ? 0.45 : 0.6 + 0.3 * d) * best5), lazyMax);
-    if (n <= 2 && winningPaths(stage, START) < (n === 1 ? 12 : 4) * 2 ** (count - 4)) return null;
+    if (n <= 2 && winningShare(stage, START) < (n === 1 ? 0.8 : 0.25)) return null;
     return stage.enemy < best5 && (attempt >= 50 || best5 >= Math.max(10, 0.3 * target)) ? stage : null;
   }
 
-  const stages = [];
-  const starts = [undefined, START];
+  const THEMES = ['city', 'desert', 'snow', 'forest', 'sea'];
+  const theme = n => THEMES[Math.floor((n - 1) / 5) % THEMES.length];
 
-  function ensure(n) {
-    for (let k = stages.length || 1; k <= n; k++) {
+  const stages = new Map();
+  function makeStage(n) {
+    if (!stages.has(n)) {
       let st = null;
       for (let attempt = 0; !st; attempt++) {
-        if (attempt > 1000) throw new Error('stage ' + k + ' could not be built');
-        st = build(k, starts[k], attempt);
+        if (attempt > 1000) throw new Error('stage ' + n + ' could not be built');
+        st = build(n, attempt);
       }
-      stages[k] = st;
-      starts[k + 1] = Math.max(START, Math.floor(0.6 * (bestOutcome(st, starts[k]) - st.enemy)));
+      stages.set(n, JSON.stringify(st));
     }
+    return JSON.parse(stages.get(n));
   }
 
-  function expectedStart(n) {
-    ensure(n - 1);
-    return starts[n];
-  }
-
-  function makeStage(n) {
-    ensure(n);
-    return JSON.parse(JSON.stringify(stages[n]));
-  }
-
-  const api = { makeStage, applyGate, bestOutcome, laziestOutcome, bestPath, expectedStart, START, CAP, EPS };
+  const api = { makeStage, applyGate, bestOutcome, laziestOutcome, bestPath, pathCounts, theme, THEMES, START, CAP, EPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GateStage = api;
 })(typeof window !== 'undefined' ? window : globalThis);

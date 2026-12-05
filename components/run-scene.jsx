@@ -1,10 +1,9 @@
 const SC_ROAD_W = 8;
 const SC_MAX_CROWD = 150;
-const SC_COLOR_NAMES = ['sky-top', 'sky-horizon', 'sky-glow', 'tower', 'ground', 'rail', 'lane', 'lane-edge', 'ink', 'paper', 'accent', 'good', 'danger', 'enemy', 'font-num'];
+const SC_GLOBAL_COLORS = ['ink', 'paper', 'accent', 'accent-deep', 'good', 'danger', 'enemy', 'enemy-deep', 'eye', 'font-num'];
+const SC_THEME_COLORS = ['sky-top', 'sky-horizon', 'sky-glow', 'fog', 'ground', 'rail', 'lane', 'lane-edge', 'prop-a', 'prop-b', 'prop-c'];
 const SC_GOOD_OPS = { '+': true, '*': true };
-const SC_FIGURE = 0.75;
-const SC_TOWER_GAP = 9;
-const SC_TOWERS = 28;
+const SC_FIGURE = 0.72;
 
 let SC_support = null;
 function SC_canUse3D() {
@@ -24,7 +23,10 @@ function SC_canUse3D() {
 
 function SC_readColors() {
   const css = getComputedStyle(document.documentElement);
-  return Object.fromEntries(SC_COLOR_NAMES.map(n => [n, css.getPropertyValue('--' + n).trim()]));
+  const get = n => css.getPropertyValue('--' + n).trim();
+  const colors = Object.fromEntries(SC_GLOBAL_COLORS.map(n => [n, get(n)]));
+  colors.themes = Object.fromEntries(GateStage.THEMES.map(t => [t, Object.fromEntries(SC_THEME_COLORS.map(n => [n, get(t + '-' + n)]))]));
+  return colors;
 }
 
 function SC_canvas(w, h) {
@@ -34,17 +36,17 @@ function SC_canvas(w, h) {
   return c;
 }
 
-// One draw call per crowd: body capsule and head sphere merged into a single geometry.
-function SC_figureGeometry() {
-  const body = new THREE.CapsuleGeometry(0.17, 0.36, 2, 7).translate(0, 0.35, 0);
-  const head = new THREE.SphereGeometry(0.15, 8, 6).translate(0, 0.86, 0);
+// Merges indexed or non-indexed geometries (position + normal) into one indexed geometry.
+function SC_merge(geos) {
   const pos = [], nor = [], idx = [];
   let base = 0;
-  for (const g of [body, head]) {
+  for (const g of geos) {
+    const n = g.attributes.position.count;
     pos.push(...g.attributes.position.array);
     nor.push(...g.attributes.normal.array);
-    for (const v of g.index.array) idx.push(v + base);
-    base += g.attributes.position.count;
+    if (g.index) for (const v of g.index.array) idx.push(v + base);
+    else for (let v = 0; v < n; v++) idx.push(v + base);
+    base += n;
     g.dispose();
   }
   const out = new THREE.BufferGeometry();
@@ -52,6 +54,73 @@ function SC_figureGeometry() {
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   out.setIndex(idx);
   return out;
+}
+
+// A small runner: feet at y = 0, facing -z. Arms and legs hang from their pivots so they can swing.
+const SC_HIP = [0.085, 0.44, 0];
+const SC_SHOULDER = [0.215, 0.8, 0];
+function SC_bodyParts(horn) {
+  const parts = {
+    torso: [new THREE.CylinderGeometry(0.14, 0.17, 0.4, 7).translate(0, 0.62, 0), 'body'],
+    head: [new THREE.SphereGeometry(0.175, 8, 6).translate(0, 1.0, 0), 'body'],
+    armL: [new THREE.BoxGeometry(0.085, 0.34, 0.085).translate(0, -0.15, 0), 'body'],
+    armR: [null, 'body'],
+    legL: [new THREE.BoxGeometry(0.11, 0.44, 0.11).translate(0, -0.22, 0), 'deep'],
+    legR: [null, 'deep'],
+    eyeL: [new THREE.OctahedronGeometry(0.04).scale(1, 1.25, 0.6), 'eye'],
+    eyeR: [null, 'eye'],
+  };
+  parts.armR[0] = parts.armL[0];
+  parts.legR[0] = parts.legL[0];
+  parts.eyeR[0] = parts.eyeL[0];
+  if (horn) parts.horn = [new THREE.ConeGeometry(0.055, 0.2, 5).translate(0, 1.26, 0), 'deep'];
+  return parts;
+}
+
+// Roadside props per theme: each kind repeats every `gap` units on both sides; its parts share one transform.
+function SC_themeKinds(theme) {
+  const box = () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const cyl = (r0, r1, h, seg, y) => new THREE.CylinderGeometry(r0, r1, h, seg).translate(0, y, 0);
+  const cone = (r, h, seg, y) => new THREE.ConeGeometry(r, h, seg).translate(0, y, 0);
+  if (theme === 'city') return [{
+    gap: 9, slots: 28, x: [24, 46], size: [3, 6], tall: [4, 20],
+    parts: [[box(), 'prop-a'], [new THREE.BoxGeometry(1.06, 0.035, 1.06).translate(0, 0.97, 0), 'prop-b']],
+  }];
+  if (theme === 'desert') return [{
+    gap: 7, slots: 30, x: [7, 30], size: [0.9, 1.8],
+    parts: [[SC_merge([
+      cyl(0.22, 0.26, 2.3, 7, 1.15),
+      cyl(0.12, 0.12, 0.5, 6, 0).rotateZ(Math.PI / 2).translate(0.4, 1.0, 0), cyl(0.13, 0.13, 0.7, 6, 1.3).translate(0.62, 0, 0),
+      cyl(0.11, 0.11, 0.4, 6, 0).rotateZ(Math.PI / 2).translate(-0.35, 1.45, 0), cyl(0.12, 0.12, 0.55, 6, 1.7).translate(-0.52, 0, 0),
+    ]), 'prop-a']],
+  }, {
+    gap: 11, slots: 20, x: [6, 34], size: [0.6, 2.2],
+    parts: [[new THREE.DodecahedronGeometry(1, 0).scale(1, 0.55, 0.8).translate(0, 0.25, 0), 'prop-b']],
+  }];
+  if (theme === 'snow') return [{
+    gap: 4.5, slots: 46, x: [7, 34], size: [1.1, 2.4],
+    parts: [
+      [SC_merge([cyl(0.12, 0.14, 0.6, 6, 0.3), cone(1, 1.5, 7, 1.25), cone(0.78, 1.25, 7, 1.95), cone(0.55, 1.0, 7, 2.6)]), 'prop-a'],
+      [SC_merge([cone(0.3, 0.5, 7, 2.86), cone(1.02, 0.12, 7, 0.56), cone(0.8, 0.1, 7, 1.38)]), 'prop-b'],
+    ],
+  }];
+  if (theme === 'forest') return [{
+    gap: 5, slots: 42, x: [7, 30], size: [1, 2.2],
+    parts: [[cyl(0.16, 0.22, 1.3, 6, 0.65), 'prop-c'], [new THREE.IcosahedronGeometry(1.05, 1).translate(0, 2.0, 0), 'prop-a']],
+  }, {
+    gap: 7, slots: 30, x: [9, 34], size: [0.8, 1.6],
+    parts: [[cyl(0.13, 0.18, 1.0, 6, 0.5), 'prop-c'], [SC_merge([new THREE.IcosahedronGeometry(0.8, 1).translate(0, 1.6, 0), new THREE.IcosahedronGeometry(0.6, 1).translate(0.45, 2.2, 0.1)]), 'prop-b']],
+  }];
+  const sail = new THREE.BufferGeometry();
+  sail.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, -1.0, 0, 0.5, 0.9, 0, 3.0, -0.85], 3));
+  sail.computeVertexNormals();
+  return [{
+    gap: 8, slots: 28, x: [6.5, 15], size: [0.8, 1.1], bob: 0.12,
+    parts: [[SC_merge([cyl(0.36, 0.46, 0.7, 8, 0.1), cone(0.22, 0.7, 6, 0.8)]), 'prop-a'], [cyl(0.38, 0.38, 0.12, 8, 0.32), 'prop-b']],
+  }, {
+    gap: 15, slots: 14, x: [15, 42], size: [1.2, 2], bob: 0.2,
+    parts: [[SC_merge([new THREE.BoxGeometry(1.1, 0.45, 3).translate(0, 0.15, 0), cyl(0.05, 0.05, 2.7, 5, 1.6)]), 'prop-c'], [SC_merge([sail]), 'prop-b']],
+  }];
 }
 
 function SC_drawLabel(canvas, label, op, colors) {
@@ -90,30 +159,17 @@ function SC_formation() {
 }
 
 function SC_createWorld(canvas, overlay, colors) {
-  const C = name => new THREE.Color(colors[name]);
+  const C = hex => new THREE.Color(hex);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+  let view = SC_viewFor(0.5);
   const owned = [];
   const own = x => { owned.push(x); return x; };
 
-  // Sky dome around the camera: dark zenith, glow at the horizon (uv.y = 0.5).
-  const skyCanvas = SC_canvas(2, 256);
-  const sx = skyCanvas.getContext('2d');
-  const grad = sx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, colors['sky-top']);
-  grad.addColorStop(0.32, colors['sky-top']);
-  grad.addColorStop(0.46, colors['sky-horizon']);
-  grad.addColorStop(0.5, colors['sky-glow']);
-  grad.addColorStop(0.56, colors['sky-horizon']);
-  grad.addColorStop(1, colors.ground);
-  sx.fillStyle = grad;
-  sx.fillRect(0, 0, 2, 256);
-  scene.background = C('sky-top');
-  const sky = new THREE.Mesh(own(new THREE.SphereGeometry(150, 24, 16)),
-    own(new THREE.MeshBasicMaterial({ map: own(new THREE.CanvasTexture(skyCanvas)), side: THREE.BackSide, fog: false, depthWrite: false })));
+  const sky = new THREE.Mesh(own(new THREE.SphereGeometry(150, 24, 16)), own(new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false })));
   sky.renderOrder = -1;
   scene.add(sky);
   const starPos = new Float32Array(180 * 3);
@@ -124,36 +180,22 @@ function SC_createWorld(canvas, overlay, colors) {
   }
   const starGeo = own(new THREE.BufferGeometry());
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const stars = new THREE.Points(starGeo, own(new THREE.PointsMaterial({ color: C('ink'), size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.7, depthWrite: false })));
+  const stars = new THREE.Points(starGeo, own(new THREE.PointsMaterial({ color: C(colors.ink), size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.7, depthWrite: false })));
   scene.add(stars);
-  const towers = new THREE.InstancedMesh(own(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), own(new THREE.MeshLambertMaterial({ color: C('tower') })), SC_TOWERS * 2);
-  towers.frustumCulled = false;
-  towers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  scene.add(towers);
-  const towerHash = k => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
-  scene.fog = new THREE.Fog(C('sky-horizon'), 38, 100);
-  scene.add(new THREE.HemisphereLight(C('sky-horizon'), C('ground'), 0.9));
-  scene.add(new THREE.AmbientLight(C('ink'), 0.35));
-  const sun = new THREE.DirectionalLight(C('ink'), 0.75);
+  scene.fog = new THREE.Fog(0, 38, 100);
+  const hemi = new THREE.HemisphereLight(0, 0, 0.9);
+  scene.add(hemi);
+  const ambient = new THREE.AmbientLight(C(colors.ink), 0.35);
+  scene.add(ambient);
+  const sun = new THREE.DirectionalLight(C(colors.ink), 0.75);
   sun.position.set(-4, 10, 6);
   scene.add(sun);
 
-  const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(400, 400)), own(new THREE.MeshLambertMaterial({ color: C('ground') })));
+  const groundMat = own(new THREE.MeshLambertMaterial());
+  const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(400, 400)), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.05;
   scene.add(ground);
-
-  const roadCanvas = SC_canvas(64, 256);
-  const rx = roadCanvas.getContext('2d');
-  rx.fillStyle = colors.lane;
-  rx.fillRect(0, 0, 64, 256);
-  rx.fillStyle = colors['lane-edge'];
-  rx.fillRect(30, 0, 4, 128);
-  rx.fillRect(0, 0, 3, 256);
-  rx.fillRect(61, 0, 3, 256);
-  const roadTex = own(new THREE.CanvasTexture(roadCanvas));
-  roadTex.wrapT = THREE.RepeatWrapping;
-  roadTex.anisotropy = maxAniso;
 
   const blobCanvas = SC_canvas(64, 64);
   const bx = blobCanvas.getContext('2d');
@@ -162,24 +204,36 @@ function SC_createWorld(canvas, overlay, colors) {
   bg.addColorStop(1, 'transparent');
   bx.fillStyle = bg;
   bx.fillRect(0, 0, 64, 64);
-  const blobTex = own(new THREE.CanvasTexture(blobCanvas));
   const blobGeo = own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
-  const blobMat = own(new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.7, depthWrite: false }));
+  const blobMat = own(new THREE.MeshBasicMaterial({ map: own(new THREE.CanvasTexture(blobCanvas)), transparent: true, opacity: 0.6, depthWrite: false }));
   const blob = new THREE.Mesh(blobGeo, blobMat);
   const enemyBlob = new THREE.Mesh(blobGeo, blobMat);
   scene.add(blob, enemyBlob);
 
-  const figure = own(SC_figureGeometry());
-  const crowdMesh = new THREE.InstancedMesh(figure, own(new THREE.MeshLambertMaterial({ color: C('accent') })), SC_MAX_CROWD);
-  const enemyMesh = new THREE.InstancedMesh(figure, own(new THREE.MeshLambertMaterial({ color: C('enemy') })), SC_MAX_CROWD);
-  for (const m of [crowdMesh, enemyMesh]) {
-    m.material.transparent = true;
-    m.renderOrder = 2;
-    m.frustumCulled = false;
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.count = 0;
-    scene.add(m);
-  }
+  // One InstancedMesh per body part per crowd (8 draw calls, 9 with the enemy's horn).
+  const makeCrowd = (body, deep, horn) => {
+    const shades = { body: C(body), deep: C(deep), eye: C(colors.eye) };
+    const meshes = {};
+    for (const [name, [geo, shade]] of Object.entries(SC_bodyParts(horn))) {
+      if (!owned.includes(geo)) own(geo);
+      const m = new THREE.InstancedMesh(geo, own(new THREE.MeshLambertMaterial({ color: shades[shade], emissive: shades[shade].clone().multiplyScalar(0.18), transparent: true })), SC_MAX_CROWD);
+      m.renderOrder = 2;
+      m.frustumCulled = false;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.count = 0;
+      scene.add(m);
+      meshes[name] = m;
+    }
+    const phase = new Float32Array(SC_MAX_CROWD), stride = new Float32Array(SC_MAX_CROWD);
+    for (let i = 0; i < SC_MAX_CROWD; i++) {
+      const h = Math.sin(i * 91.7) * 43758.5453;
+      phase[i] = (h - Math.floor(h)) * Math.PI * 2;
+      stride[i] = 0.9 + ((i * 0.618) % 1) * 0.2;
+    }
+    return { meshes, list: Object.values(meshes), scales: new Float32Array(SC_MAX_CROWD), phase, stride, spacing: 0.5, yaw: horn ? Math.PI : 0 };
+  };
+  const crowd = makeCrowd(colors.accent, colors['accent-deep'], false);
+  const foe = makeCrowd(colors.enemy, colors['enemy-deep'], true);
 
   const labels = new Map();
   const labelTexture = (label, op) => {
@@ -197,16 +251,16 @@ function SC_createWorld(canvas, overlay, colors) {
   const postGeo = own(new THREE.BoxGeometry(0.18, 2.8, 0.18));
   const barGeo = own(new THREE.BoxGeometry(SC_ROAD_W + 0.2, 0.22, 0.22));
   const spikeGeo = own(new THREE.ConeGeometry(0.16, 0.45, 6));
-  const railMat = own(new THREE.MeshLambertMaterial({ color: C('rail') }));
-  const spikeMat = own(new THREE.MeshLambertMaterial({ color: C('danger') }));
-  const hazardMat = own(new THREE.MeshBasicMaterial({ color: C('danger'), transparent: true, opacity: 0.28, depthWrite: false }));
-  const padMat = own(new THREE.MeshLambertMaterial({ color: C('lane-edge') }));
+  const railMat = own(new THREE.MeshLambertMaterial());
+  const spikeMat = own(new THREE.MeshLambertMaterial({ color: C(colors.danger) }));
+  const hazardMat = own(new THREE.MeshBasicMaterial({ color: C(colors.danger), transparent: true, opacity: 0.28, depthWrite: false }));
+  const padMat = own(new THREE.MeshLambertMaterial());
+  const shared = new Set([panelGeo, postGeo, barGeo, spikeGeo, railMat, spikeMat, hazardMat, padMat]);
 
   const dummy = new THREE.Object3D();
+  const base = new THREE.Matrix4(), part = new THREE.Matrix4(), out = new THREE.Matrix4();
   const v = new THREE.Vector3();
   const form = SC_formation();
-  const crowdState = { scales: new Float32Array(SC_MAX_CROWD), spacing: 0.5 };
-  const enemyState = { scales: new Float32Array(SC_MAX_CROWD), spacing: 0.5 };
 
   const mkLabel = cls => {
     const el = document.createElement('div');
@@ -221,10 +275,100 @@ function SC_createWorld(canvas, overlay, colors) {
     num.style.display = 'inline-block';
     el.appendChild(num);
     overlay.appendChild(el);
-    return { el, num, text: '', value: NaN, x: NaN, y: NaN, shown: false };
+    return { el, num, text: '', value: NaN, x: NaN, y: NaN, below: null, shown: false };
   };
   const crowdLabel = mkLabel('crowd');
   const enemyLabel = mkLabel('enemy');
+
+  // Theme: sky, fog, light, ground, rail and pad colours, road texture, roadside props. Rebuilt only when the theme changes.
+  let themeName = null, themeRes = null;
+  function disposeTheme() {
+    if (!themeRes) return;
+    for (const k of themeRes.kinds) for (const m of k.meshes) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); m.dispose && m.dispose(); }
+    themeRes.skyTex.dispose();
+    themeRes.roadTex.dispose();
+    themeRes = null;
+  }
+  function applyTheme(name) {
+    disposeTheme();
+    const t = colors.themes[name];
+    const skyCanvas = SC_canvas(2, 256);
+    const sx = skyCanvas.getContext('2d');
+    const grad = sx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, t['sky-top']);
+    grad.addColorStop(0.3, t['sky-top']);
+    grad.addColorStop(0.46, t['sky-horizon']);
+    grad.addColorStop(0.5, t['sky-glow']);
+    grad.addColorStop(0.56, t.fog);
+    grad.addColorStop(1, t.ground);
+    sx.fillStyle = grad;
+    sx.fillRect(0, 0, 2, 256);
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    sky.material.map = skyTex;
+    sky.material.needsUpdate = true;
+    scene.background = C(t['sky-top']);
+    scene.fog.color.set(t.fog);
+    hemi.color.set(t['sky-horizon']);
+    hemi.groundColor.set(t.ground);
+    // Daylight themes have bright sky and ground colours; dim the lights so the crowds keep their colour.
+    const lit = name === 'city' ? 1 : 0.72;
+    hemi.intensity = 0.9 * lit;
+    ambient.intensity = 0.35 * lit;
+    sun.intensity = 0.75 * lit;
+    groundMat.color.set(t.ground);
+    ground.position.y = name === 'sea' ? -1.2 : -0.05;
+    railMat.color.set(t.rail);
+    padMat.color.set(t['lane-edge']);
+    stars.visible = name === 'city';
+
+    const roadCanvas = SC_canvas(64, 256);
+    const rx = roadCanvas.getContext('2d');
+    rx.fillStyle = t.lane;
+    rx.fillRect(0, 0, 64, 256);
+    rx.fillStyle = t['lane-edge'];
+    rx.fillRect(30, 0, 4, 128);
+    rx.fillRect(0, 0, 3, 256);
+    rx.fillRect(61, 0, 3, 256);
+    const roadTex = new THREE.CanvasTexture(roadCanvas);
+    roadTex.wrapT = THREE.RepeatWrapping;
+    roadTex.anisotropy = maxAniso;
+
+    const kinds = SC_themeKinds(name).map(k => {
+      const meshes = k.parts.map(([geo, shade]) => {
+        const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: C(t[shade]), side: THREE.DoubleSide }), k.slots * 2);
+        m.frustumCulled = false;
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        scene.add(m);
+        return m;
+      });
+      return { ...k, meshes, k0: NaN };
+    });
+    themeRes = { kinds, skyTex, roadTex };
+    themeName = name;
+  }
+
+  const hash = k => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
+  function placeProps(cz) {
+    for (const k of themeRes.kinds) {
+      const k0 = Math.floor((-cz - 14) / k.gap);
+      if (k0 === k.k0 && !k.bob) continue;
+      k.k0 = k0;
+      for (let j = 0; j < k.slots; j++) {
+        const n = k0 + j;
+        for (let side = 0; side < 2; side++) {
+          const h1 = hash(n * 2 + side + k.gap * 31), h2 = hash(n * 5 + side * 3 + k.gap), h3 = hash(n * 11 + side * 7);
+          const s = k.size[0] + h2 * (k.size[1] - k.size[0]);
+          dummy.position.set((side ? 1 : -1) * (view.side + k.x[0] + h1 * (k.x[1] - k.x[0])), k.bob ? Math.sin(time * 1.6 + n) * k.bob : 0, -n * k.gap - h3 * k.gap * 0.8);
+          dummy.rotation.set(0, k.tall ? 0 : h3 * Math.PI * 2, 0);
+          if (k.tall) dummy.scale.set(s, k.tall[0] + h3 * (k.tall[1] - k.tall[0]), s * (0.7 + h1 * 0.5));
+          else dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          for (const m of k.meshes) m.setMatrixAt(j * 2 + side, dummy.matrix);
+        }
+      }
+      for (const m of k.meshes) m.instanceMatrix.needsUpdate = true;
+    }
+  }
 
   let stageObj = null, stageGroup = null, gateMats = [], gateRows = null, passedRows = [], seenPassed = 0;
   let width = 1, height = 1, camX = 0, time = 0;
@@ -233,8 +377,8 @@ function SC_createWorld(canvas, overlay, colors) {
     if (!stageGroup) return;
     scene.remove(stageGroup);
     stageGroup.traverse(o => {
-      if (o.geometry && ![panelGeo, postGeo, barGeo, spikeGeo].includes(o.geometry)) o.geometry.dispose();
-      if (o.material && ![railMat, spikeMat, hazardMat, padMat].includes(o.material)) o.material.dispose();
+      if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose();
+      if (o.material && !shared.has(o.material)) o.material.dispose();
       if (o.isInstancedMesh && o.dispose) o.dispose();
     });
     stageGroup = null;
@@ -242,13 +386,21 @@ function SC_createWorld(canvas, overlay, colors) {
 
   function buildStage(st) {
     disposeStage();
+    const want = GateStage.theme(st.n);
+    if (want !== themeName) applyTheme(want);
     const g = new THREE.Group();
     const L = st.length + 70;
+    const roadTex = themeRes.roadTex;
     const road = new THREE.Mesh(new THREE.PlaneGeometry(SC_ROAD_W, L), new THREE.MeshLambertMaterial({ map: roadTex }));
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0, 20 - L / 2);
     roadTex.repeat.set(1, L / 12);
     g.add(road);
+    if (want === 'sea') {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(SC_ROAD_W + 0.6, 1.2, L), railMat);
+      deck.position.set(0, -0.62, 20 - L / 2);
+      g.add(deck);
+    }
     for (const side of [-1, 1]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, L), railMat);
       rail.position.set(side * (SC_ROAD_W / 2 + 0.15), 0.25, 20 - L / 2);
@@ -311,32 +463,53 @@ function SC_createWorld(canvas, overlay, colors) {
     stageObj = st;
     passedRows = st.gates.map(() => null);
     seenPassed = 0;
-    enemyState.scales.fill(0);
+    foe.scales.fill(0);
   }
 
-  function placeCrowd(mesh, state, n, cx, cz, dt, run, stand) {
+  const setPart = (mesh, i, local) => { out.multiplyMatrices(base, local); mesh.setMatrixAt(i, out); };
+  const swing = (mesh, i, pivot, sideX, angle) => {
+    part.makeRotationX(angle);
+    part.setPosition(sideX * pivot[0], pivot[1], pivot[2]);
+    setPart(mesh, i, part);
+  };
+  const fixed = {
+    torso: new THREE.Matrix4(), head: new THREE.Matrix4(), horn: new THREE.Matrix4(),
+    eyeL: new THREE.Matrix4().makeTranslation(-0.068, 1.03, -0.158), eyeR: new THREE.Matrix4().makeTranslation(0.068, 1.03, -0.158),
+  };
+
+  function placeCrowd(c, n, cx, cz, dt, run, stand) {
     const shown = Math.min(n, SC_MAX_CROWD);
     const want = Math.min(0.55, (stand ? 2.4 : 1.8) / Math.sqrt(Math.max(shown, 1)));
-    state.spacing += (want - state.spacing) * Math.min(1, dt * 4);
-    const sp = state.spacing;
-    const size = SC_FIGURE;
+    c.spacing += (want - c.spacing) * Math.min(1, dt * 4);
+    const sp = c.spacing;
     const reach = sp * Math.sqrt(Math.max(shown, 1));
     const x = stand ? cx : Math.max(-SC_ROAD_W / 2 + reach + 0.2, Math.min(SC_ROAD_W / 2 - reach - 0.2, cx));
+    const m = c.meshes;
     let top = 0;
     for (let i = 0; i < SC_MAX_CROWD; i++) {
       const target = i < shown ? 1 : 0;
-      state.scales[i] += (target - state.scales[i]) * Math.min(1, dt * 9);
-      if (state.scales[i] < 0.02 && target === 0) { state.scales[i] = 0; continue; }
+      c.scales[i] += (target - c.scales[i]) * Math.min(1, dt * 9);
+      if (c.scales[i] < 0.02 && target === 0) { c.scales[i] = 0; continue; }
       top = i + 1;
-      const phase = time * (run ? 12 : 3) + i * 1.7;
-      dummy.position.set(x + form.ox[i] * sp, run ? Math.abs(Math.sin(phase)) * 0.12 : 0.2, cz + form.oz[i] * sp * 0.8);
-      dummy.rotation.set(0, 0, Math.sin(phase) * (run ? 0.12 : 0.04));
-      dummy.scale.setScalar(state.scales[i] * size);
+      const ph = time * (run ? 11 : 2.2) * c.stride[i] + c.phase[i];
+      const sw = Math.sin(ph);
+      dummy.position.set(x + form.ox[i] * sp, (run ? Math.abs(Math.cos(ph)) * 0.07 : 0) + (stand ? 0.2 : 0), cz + form.oz[i] * sp * 0.8);
+      dummy.rotation.set(run ? -0.12 : 0, c.yaw + (stand ? Math.sin(ph * 0.5) * 0.15 : 0), 0);
+      dummy.scale.setScalar(c.scales[i] * SC_FIGURE);
       dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
+      base.copy(dummy.matrix);
+      const legA = run ? sw * 0.75 : 0, armA = run ? -sw * 0.7 : sw * 0.12;
+      setPart(m.torso, i, fixed.torso);
+      setPart(m.head, i, fixed.head);
+      swing(m.legL, i, SC_HIP, -1, legA);
+      swing(m.legR, i, SC_HIP, 1, -legA);
+      swing(m.armL, i, SC_SHOULDER, -1, armA);
+      swing(m.armR, i, SC_SHOULDER, 1, -armA);
+      setPart(m.eyeL, i, fixed.eyeL);
+      setPart(m.eyeR, i, fixed.eyeR);
+      if (m.horn) setPart(m.horn, i, fixed.horn);
     }
-    mesh.count = top;
-    mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of c.list) { mesh.count = top; mesh.instanceMatrix.needsUpdate = true; }
     return { x, reach };
   }
 
@@ -363,12 +536,14 @@ function SC_createWorld(canvas, overlay, colors) {
     return on;
   }
 
-  function moveLabel(label) {
+  // below = true hangs the label under its anchor instead of above it.
+  function moveLabel(label, below) {
     const px = label.px, py = label.py;
-    if (px !== label.x || py !== label.y) {
-      label.el.style.transform = `translate(${px}px, ${py}px) translate(-50%, -100%)`;
+    if (px !== label.x || py !== label.y || below !== label.below) {
+      label.el.style.transform = `translate(${px}px, ${py}px) translate(-50%, ${below ? '0' : '-100%'})`;
       label.x = px;
       label.y = py;
+      label.below = below;
     }
   }
 
@@ -411,45 +586,30 @@ function SC_createWorld(canvas, overlay, colors) {
 
     const cz = -run.y;
     const moving = !paused && run.status === 'running';
-    const crowd = placeCrowd(crowdMesh, crowdState, count, (run.x - 0.5) * SC_ROAD_W, cz, paused ? 0 : dt, moving, false);
-    blob.position.set(crowd.x, 0.02, cz);
-    blob.scale.setScalar(crowd.reach * 2.6 + 0.8);
+    const mine = placeCrowd(crowd, count, (run.x - 0.5) * SC_ROAD_W, cz, paused ? 0 : dt, moving, false);
+    blob.position.set(mine.x, 0.02, cz);
+    blob.scale.setScalar(mine.reach * 2.6 + 0.8);
     const ez = -st.length - 3.2;
-    const foe = placeCrowd(enemyMesh, enemyState, enemy, 0, ez, paused ? 0 : dt, false, true);
+    const theirs = placeCrowd(foe, enemy, 0, ez, paused ? 0 : dt, false, true);
     enemyBlob.position.set(0, 0.21, ez);
-    enemyBlob.scale.setScalar(foe.reach * 2.6 + 0.8);
+    enemyBlob.scale.setScalar(theirs.reach * 2.6 + 0.8);
 
-    camX += (crowd.x * 0.55 - camX) * Math.min(1, dt * 4);
-    camera.position.set(camX, 8.6, cz + 9);
-    camera.lookAt(camX * 0.6, 0, cz - 12);
+    camX += (mine.x * 0.55 - camX) * Math.min(1, dt * 4);
+    camera.position.set(camX, view.up, cz + view.back);
+    camera.lookAt(camX * 0.6, 0, cz - view.ahead);
     ground.position.z = cz - 100;
     sky.position.set(camera.position.x, 0, camera.position.z);
     stars.position.copy(sky.position);
-    const k0 = Math.floor((-cz - 12) / SC_TOWER_GAP);
-    for (let j = 0; j < SC_TOWERS; j++) {
-      const k = k0 + j;
-      for (let side = 0; side < 2; side++) {
-        const hsh = towerHash(k * 2 + side);
-        dummy.position.set((side ? 1 : -1) * (24 + hsh * 22), 0, -k * SC_TOWER_GAP - hsh * 4);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(3 + hsh * 3, 4 + towerHash(k * 7 + side) * 16, 3 + hsh * 2);
-        dummy.updateMatrix();
-        towers.setMatrixAt(j * 2 + side, dummy.matrix);
-      }
-    }
-    towers.instanceMatrix.needsUpdate = true;
+    placeProps(cz);
 
     setLabel(crowdLabel, count);
     setLabel(enemyLabel, enemy);
-    const crowdOn = project(crowdLabel, crowd.x, 1.2 + SC_FIGURE, cz);
-    const enemyOn = project(enemyLabel, 0, 1.4 + SC_FIGURE, ez);
-    if (crowdOn && enemyOn) {
-      // Keep the enemy number above the crowd number when they would overlap on screen.
-      const h = 44;
-      if (Math.abs(crowdLabel.px - enemyLabel.px) < 110 && enemyLabel.py > crowdLabel.py - h - 6) enemyLabel.py = crowdLabel.py - h - 6;
-    }
-    if (crowdOn) moveLabel(crowdLabel);
-    if (enemyOn) moveLabel(enemyLabel);
+    // Near the end the crowd number hangs under the crowd so it never covers the enemy pad.
+    const below = st.length - run.y < 8;
+    const crowdOn = below ? project(crowdLabel, mine.x, 0, cz + mine.reach * 0.8 + 0.4) : project(crowdLabel, mine.x, 1.1 + SC_FIGURE, cz);
+    const enemyOn = project(enemyLabel, 0, 1.5 + SC_FIGURE, ez);
+    if (crowdOn) moveLabel(crowdLabel, below);
+    if (enemyOn) moveLabel(enemyLabel, false);
     renderer.render(scene, camera);
   }
 
@@ -458,14 +618,16 @@ function SC_createWorld(canvas, overlay, colors) {
     height = Math.max(1, h);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    camera.fov = camera.aspect < 0.75 ? 62 : 58;
+    view = SC_viewFor(camera.aspect);
+    if (themeRes) themeRes.kinds.forEach(k => { k.k0 = NaN; });
+    camera.fov = view.fov;
     camera.updateProjectionMatrix();
   }
 
   function dispose() {
     disposeStage();
-    crowdMesh.dispose && crowdMesh.dispose();
-    enemyMesh.dispose && enemyMesh.dispose();
+    disposeTheme();
+    for (const c of [crowd, foe]) c.list.forEach(m => m.dispose && m.dispose());
     labels.forEach(({ tex }) => tex.dispose());
     labels.clear();
     owned.forEach(x => x.dispose());
@@ -475,7 +637,16 @@ function SC_createWorld(canvas, overlay, colors) {
     renderer.forceContextLoss();
   }
 
-  return { renderer, frame, resize, dispose, redrawLabels };
+  const setView = next => { view = { side: 0, ...next }; camera.fov = next.fov; camera.updateProjectionMatrix(); };
+  return { renderer, frame, resize, dispose, redrawLabels, setView, theme: () => themeName };
+}
+
+// Portrait looks far down the road; wide screens pull the camera in so the crowd stays large and the edges stay clear.
+function SC_viewFor(aspect) {
+  if (aspect < 0.75) return { fov: 62, up: 8.6, back: 9, ahead: 12, side: 0 };
+  if (aspect < 1.3) return { fov: 52, up: 8, back: 9.5, ahead: 11, side: 4 };
+  if (aspect > 1.9) return { fov: 46, up: 6.5, back: 8, ahead: 6, side: 20 };
+  return { fov: 50, up: 8, back: 11, ahead: 13, side: 20 };
 }
 
 function RunScene({ runRef, fxRef, width, height, paused, onFail }) {

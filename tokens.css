@@ -1,4 +1,4 @@
-/* 숫자 게이트 달리기 — 짙은 남보라 바탕, 귤색 무리, 초록·빨강 게이트 */
+/* 숫자 게이트 달리기 — 짙은 남보라 바탕, 귤색 무리, 초록·빨강 게이트, 스테이지 테마 5개 */
 
 :root {
   --paper:       #17122E;
@@ -6,23 +6,42 @@
   --paper-dark:  #2E2658;
   --hairline:    #4E4488;
 
-  --sky-top:     #120E2A;
-  --sky-horizon: #4A3A86;
-  --sky-glow:    #A98BE8;
-  --tower:       #2C2260;
-  --ground:      #1C1640;
-  --rail:        #8A7FD0;
-  --lane:        #2A2254;
-  --lane-edge:   #6A5DB8;
-
   --ink:         #F4F1FF;
   --ink-soft:    #D6CFF5;
   --ink-mute:    #ACA4D6;
 
   --accent:      #FF9F43;
+  --accent-deep: #C8641E;
   --good:        #3FD98A;
   --danger:      #FF6B78;
-  --enemy:       #9C95C6;
+  --enemy:       #A99CF0;
+  --enemy-deep:  #5E4FB8;
+  --eye:         #1A1430;
+
+  /* 2D 대체 화면과 하네스가 쓰는 길 색 */
+  --lane:        #2A2254;
+  --lane-edge:   #6A5DB8;
+
+  /* 테마: 하늘 위·지평선·지평선 빛, 안개, 땅, 난간, 길, 길 가장자리, 장식물 a·b·c */
+  --city-sky-top: #120E2A;  --city-sky-horizon: #4A3A86; --city-sky-glow: #A98BE8; --city-fog: #4A3A86;
+  --city-ground: #1C1640;   --city-rail: #8A7FD0;        --city-lane: #2A2254;     --city-lane-edge: #6A5DB8;
+  --city-prop-a: #3A2F78;   --city-prop-b: #8C7AE0;      --city-prop-c: #3A2F78;
+
+  --desert-sky-top: #3B1E4A;  --desert-sky-horizon: #C8566B; --desert-sky-glow: #FFC07A; --desert-fog: #C46A6A;
+  --desert-ground: #C98A55;   --desert-rail: #6E3E36;        --desert-lane: #33263E;     --desert-lane-edge: #E8B07A;
+  --desert-prop-a: #3F7A46;   --desert-prop-b: #8A5238;      --desert-prop-c: #3F7A46;
+
+  --snow-sky-top: #4E6F9A;  --snow-sky-horizon: #AFC4DD; --snow-sky-glow: #EEF4FA; --snow-fog: #C3D2E4;
+  --snow-ground: #DCE5EF;   --snow-rail: #5B6E8A;        --snow-lane: #2D3650;     --snow-lane-edge: #9FB2CC;
+  --snow-prop-a: #24503F;   --snow-prop-b: #F7FAFD;      --snow-prop-c: #5A4232;
+
+  --forest-sky-top: #2D5A7C;  --forest-sky-horizon: #8DBBA6; --forest-sky-glow: #E4EFC0; --forest-fog: #86AE94;
+  --forest-ground: #3D6A38;   --forest-rail: #6B4E32;        --forest-lane: #2E2A3E;     --forest-lane-edge: #A8C67E;
+  --forest-prop-a: #2B6E36;   --forest-prop-b: #4E9A44;      --forest-prop-c: #6A4A2E;
+
+  --sea-sky-top: #1B4A80;  --sea-sky-horizon: #7DB3DA; --sea-sky-glow: #E6F3FA; --sea-fog: #8CBDDF;
+  --sea-ground: #23689A;   --sea-rail: #E4EAF0;        --sea-lane: #2B3245;     --sea-lane-edge: #B6C6D6;
+  --sea-prop-a: #F0564A;   --sea-prop-b: #F7F3EA;      --sea-prop-c: #8A5A3C;
 
   --font-display: "IBM Plex Sans KR", "Pretendard", sans-serif;
   --font-body:    "IBM Plex Sans KR", "Pretendard", sans-serif;

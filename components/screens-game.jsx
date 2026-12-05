@@ -1,6 +1,5 @@
 const GS_SUBSTEP = 0.1;
 const GS_MAX_FRAME = 0.5;
-const GS_CLEAR_MS = 1600;
 const GS_CLASH_MS = 1000;
 const GS_HINT_MS = 4000;
 const GS_isTyping = el => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
@@ -19,18 +18,16 @@ const GS_card = {
   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center', fontFamily: 'var(--font-body)',
 };
 
-function GameScreen({ onFinish, onQuit }) {
+function GameScreen({ stage = 1, startCount = GateStage.START, armor = 0, onFinish, onQuit }) {
   const runRef = React.useRef(null);
-  if (!runRef.current) runRef.current = GateRun.create(1, GateStage.START);
+  if (!runRef.current) runRef.current = GateRun.create(stage, startCount, { armor });
   const targetRef = React.useRef(0.5);
   const pausedRef = React.useRef(false);
-  const clearRef = React.useRef(null);
   const finishedRef = React.useRef(false);
   const dragRef = React.useRef(null);
   const areaRef = React.useRef(null);
   const [run, setRun] = React.useState(runRef.current);
   const [paused, setPaused] = React.useState(false);
-  const [clear, setClear] = React.useState(null);
   const [size, setSize] = React.useState({ w: 0, h: 0 });
   const [view, setView] = React.useState(() => (SC_canUse3D() ? '3d' : '2d'));
   const viewRef = React.useRef(view);
@@ -54,19 +51,12 @@ function GameScreen({ onFinish, onQuit }) {
   React.useEffect(() => {
     let raf, last = null, clashTimer = null;
     const settle = r => {
-      fxRef.current.clashStart = null;
-      endingRef.current = false;
-      if (r.status === 'won') {
-        clearRef.current = { n: r.stage.n, leftover: r.leftover };
-        setClear(clearRef.current);
-      } else {
-        finishedRef.current = true;
-        onFinish && onFinish({ stage: r.stage.n, peak: r.peak });
-      }
+      finishedRef.current = true;
+      onFinish && onFinish(GateRun.report(r));
     };
     const frame = t => {
       raf = requestAnimationFrame(frame);
-      if (pausedRef.current || clearRef.current || finishedRef.current || endingRef.current) { last = null; return; }
+      if (pausedRef.current || finishedRef.current || endingRef.current) { last = null; return; }
       if (last === null) { last = t; return; }
       let left = Math.min((t - last) / 1000, GS_MAX_FRAME);
       last = t;
@@ -88,18 +78,6 @@ function GameScreen({ onFinish, onQuit }) {
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); clearTimeout(clashTimer); };
   }, []);
-
-  React.useEffect(() => {
-    if (!clear) return;
-    const t = setTimeout(() => {
-      runRef.current = GateRun.nextRun(runRef.current);
-      targetRef.current = 0.5;
-      clearRef.current = null;
-      setRun(runRef.current);
-      setClear(null);
-    }, GS_CLEAR_MS);
-    return () => clearTimeout(t);
-  }, [clear]);
 
   React.useEffect(() => {
     const onVisibility = () => { if (document.hidden) setPause(true); };
@@ -144,7 +122,7 @@ function GameScreen({ onFinish, onQuit }) {
   const quit = () => {
     const wasPaused = pausedRef.current;
     setPause(true);
-    if (window.confirm('그만하고 나갈까요? 이번 판은 기록되지 않습니다.')) onQuit && onQuit();
+    if (window.confirm('그만하고 나갈까요? 이번 판은 토큰도 판수도 남지 않습니다.')) onQuit && onQuit();
     else setPause(wasPaused);
   };
 
@@ -170,16 +148,6 @@ function GameScreen({ onFinish, onQuit }) {
             <p style={{ margin: 0, padding: '8px 14px', borderRadius: 12, background: 'var(--paper-warm)', color: 'var(--ink-soft)', fontSize: 15 }}>
               좌우로 끌거나 ←/→ 키로 움직입니다
             </p>
-          </div>
-        )}
-        {clear && (
-          <div data-clear style={{ ...GS_cover, pointerEvents: 'none' }}>
-            <div style={GS_card}>
-              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 24, color: 'var(--ink)' }}>스테이지 {clear.n} 통과</div>
-              <div style={{ fontSize: 17, color: 'var(--accent)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                {clear.leftover < GateStage.START ? `남은 수 ${clear.leftover} → ${GateStage.START}로 다시 시작` : `남은 수 ${clear.leftover}`}
-              </div>
-            </div>
           </div>
         )}
         {paused && (

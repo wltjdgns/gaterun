@@ -1,19 +1,11 @@
-const APP_SAVE_TIMEOUT_MS = 10000;
-const APP_settle = (work, fallback) => Promise.race([
-  Promise.resolve().then(work).catch(() => fallback),
-  new Promise(r => setTimeout(() => r(fallback), APP_SAVE_TIMEOUT_MS)),
-]);
-
 function App() {
   const [screen, setScreen] = React.useState('main');
   const [result, setResult] = React.useState(null);
-  const [best, setBest] = React.useState(undefined);
-  const [newBest, setNewBest] = React.useState(false);
-  const [account, setAccount] = React.useState('none');
-  const [saved, setSaved] = React.useState(undefined);
-  const [round, setRound] = React.useState(0);
+  const [run, setRun] = React.useState(null);
   const [user, setUser] = React.useState(null);
+  const [store, setStore] = React.useState(ProgressStore.get);
 
+  React.useEffect(() => ProgressStore.subscribe(setStore), []);
   React.useEffect(() => FIREBASE_READY ? auth.onAuthStateChanged(async u => {
     if (u && !u.isAnonymous) {
       const name = await window.fetchUserNickname(u.uid);
@@ -22,6 +14,7 @@ function App() {
       setUser(isGuest && currentUser ? { uid: currentUser.uid, name: currentUser.displayName, guest: true } : null);
     }
   }) : undefined, []);
+  React.useEffect(() => { ProgressStore.setIdentity(user && { uid: user.uid, guest: user.guest }); }, [user && user.uid, user && user.guest]);
 
   const playing = screen === 'game';
   React.useEffect(() => {
@@ -31,8 +24,20 @@ function App() {
     return () => window.removeEventListener('beforeunload', confirmLeave);
   }, [playing]);
 
-  const startGame = () => { setRound(r => r + 1); setScreen('game'); };
+  const startGame = () => {
+    const p = ProgressStore.get().progress;
+    setRun(r => ({ key: (r ? r.key : 0) + 1, stage: p.level, startCount: GateProgress.startCount(p), armor: GateProgress.armor(p) }));
+    setScreen('game');
+  };
   const toMain = () => setScreen('main');
+  const buy = key => ProgressStore.commit(p => GateProgress.buy(p, key));
+
+  const handleFinish = report => {
+    const detail = GateProgress.rewardDetail(ProgressStore.get().progress, report);
+    ProgressStore.commit(p => GateProgress.applyResult(p, report));
+    setResult({ report, detail });
+    setScreen('result');
+  };
 
   const handleGuest = async name => {
     const nickname = name?.trim() || '게스트' + Math.floor(Math.random() * 9000 + 1000);
@@ -54,37 +59,19 @@ function App() {
     setScreen('main');
   };
 
-  const handleFinish = async r => {
-    const who = !currentUser ? 'none' : isGuest ? 'guest' : 'google';
-    setResult(r);
-    setAccount(who);
-    setSaved(undefined);
-    setBest(undefined);
-    setNewBest(false);
-    setScreen('result');
-    if (who === 'none') return;
-    const before = await APP_settle(() => window.fetchGaterunRecords(), null);
-    const ok = await APP_settle(() => window.saveGaterunRecord(r), false);
-    setSaved(ok === true);
-    const records = await APP_settle(() => window.fetchGaterunRecords(), null);
-    setBest(records && Number.isFinite(records.bestStage) ? records.bestStage : null);
-    setNewBest(ok === true && !!before && before.playCount > 0 && r.stage > before.bestStage);
-  };
-
   let content;
-  if (screen === 'game') {
-    content = <GameScreen key={round} onFinish={handleFinish} onQuit={toMain} />;
+  if (screen === 'game' && run) {
+    content = <GameScreen key={run.key} stage={run.stage} startCount={run.startCount} armor={run.armor} onFinish={handleFinish} onQuit={toMain} />;
   } else if (screen === 'result' && result) {
-    content = <ResultScreen result={result} account={account} saved={saved} best={best} newBest={newBest} offline={!FIREBASE_READY} onAgain={startGame} onMain={toMain} />;
-  } else if (screen === 'records') {
-    content = <RecordsScreen onMain={toMain} />;
+    content = <ResultScreen result={result} store={store} offline={!FIREBASE_READY} onNext={startGame} onMain={toMain} onBuy={buy} />;
   } else {
     content = (
       <MainScreen
         user={user}
         offline={!FIREBASE_READY}
+        store={store}
         onStart={startGame}
-        onRecords={() => setScreen('records')}
+        onBuy={buy}
         onLogin={() => window.login()}
         onLogout={handleLogout}
         onGuest={handleGuest}

@@ -80,7 +80,86 @@ function MS_NicknameSetup({ user, onNickname, onLogout }) {
   );
 }
 
-function MainScreen({ user, offline = false, onStart, onRecords, onLogin, onLogout, onGuest, onNickname }) {
+const MS_THEME_NAMES = { city: '밤의 도시', desert: '노을 사막', snow: '눈 덮인 산', forest: '숲', sea: '바다 위 다리' };
+const MS_EFFECTS = {
+  start: ['시작 무리', lv => GateProgress.startAt(lv) + '명'],
+  income: ['받는 토큰', lv => '×' + GateProgress.incomeAt(lv).toFixed(1)],
+  armor: ['가시 피해', lv => '−' + Math.round(GateProgress.armorAt(lv) * 100) + '%'],
+};
+const MS_BUY_LOCK_MS = 400;
+const MS_num = v => (Number.isFinite(v) ? v.toLocaleString('ko-KR') : '-');
+const MS_card = { background: 'var(--paper-warm)', border: '1px solid var(--hairline)', borderRadius: 16 };
+
+function StoreNotes({ store, offline }) {
+  const danger = { ...MS_note, color: 'var(--danger)' };
+  return (
+    <>
+      {offline && <p style={danger}>서버에 연결할 수 없어 진행은 이 탭을 닫을 때까지만 남습니다.</p>}
+      {store.loading && <p style={MS_note}>진행을 불러오는 중</p>}
+      {store.loadFailed && <p data-note="load-failed" style={danger}>진행을 불러오지 못해 이번 진행은 저장되지 않습니다.</p>}
+      {store.saveFailed && <p data-note="save-failed" style={danger}>진행을 저장하지 못했습니다</p>}
+    </>
+  );
+}
+
+function UpgradeList({ progress, disabled = false, onBuy }) {
+  const [flash, setFlash] = React.useState(null);
+  const lockRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 1600);
+    return () => clearTimeout(t);
+  }, [flash]);
+
+  const buy = key => {
+    if (lockRef.current) return;
+    lockRef.current = true;
+    setTimeout(() => { lockRef.current = false; }, MS_BUY_LOCK_MS);
+    const next = onBuy(key);
+    if (next) setFlash({ key, text: `${MS_EFFECTS[key][0]} ${MS_EFFECTS[key][1](next.upgrades[key])} 적용됨` });
+  };
+
+  return (
+    <div data-upgrades style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {Object.entries(GateProgress.UPGRADES).map(([key, u]) => {
+        const lv = progress.upgrades[key];
+        const maxed = lv >= u.max;
+        const cost = maxed ? null : GateProgress.price(key, lv);
+        const off = disabled || maxed || progress.tokens < cost;
+        const [label, fmt] = MS_EFFECTS[key];
+        return (
+          <button key={key} data-upgrade={key} disabled={off} onClick={() => buy(key)} style={{
+            ...MS_card, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', minHeight: 56, width: '100%', boxSizing: 'border-box',
+            textAlign: 'left', fontFamily: 'var(--font-body)', color: 'var(--ink)', cursor: off ? 'not-allowed' : 'pointer',
+            borderColor: flash && flash.key === key ? 'var(--good)' : 'var(--hairline)', touchAction: 'manipulation',
+          }}>
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontSize: 16, fontWeight: 700 }}>{u.name} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink-mute)' }}>{lv}단계</span></span>
+              <span style={{ fontSize: 14, color: flash && flash.key === key ? 'var(--good)' : 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums' }}>
+                {flash && flash.key === key ? flash.text : maxed ? `${label} ${fmt(lv)}` : `${label} ${fmt(lv)} → ${fmt(lv + 1)}`}
+              </span>
+            </span>
+            <span style={{
+              flexShrink: 0, minWidth: 72, textAlign: 'center', padding: '8px 10px', borderRadius: 12, fontWeight: 700, fontSize: 15, fontVariantNumeric: 'tabular-nums',
+              background: off ? 'transparent' : 'var(--accent)', color: off ? 'var(--ink-mute)' : 'var(--paper)', border: '1px solid ' + (off ? 'var(--hairline)' : 'var(--accent)'),
+            }}>{maxed ? '최대' : `토큰 ${MS_num(cost)}`}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function MS_Stat({ label, value }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 0 }}>
+      <span style={{ fontSize: 13, color: 'var(--ink-mute)', whiteSpace: 'nowrap' }}>{label}</span>
+      <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{value}</span>
+    </div>
+  );
+}
+
+function MainScreen({ user, offline = false, store, onStart, onBuy, onLogin, onLogout, onGuest, onNickname }) {
   const [askName, setAskName] = React.useState(false);
   const [guestName, setGuestName] = React.useState('');
 
@@ -90,15 +169,29 @@ function MainScreen({ user, offline = false, onStart, onRecords, onLogin, onLogo
     await onGuest(guestName);
     setAskName(false);
   };
+  const p = store.progress;
 
   return (
-    <ScreenPage>
+    <ScreenPage width={420}>
       <MS_Title />
-      {offline && <p style={{ ...MS_note, color: 'var(--danger)' }}>서버에 연결할 수 없어 기록은 저장되지 않습니다.</p>}
-      <PrimaryButton onClick={onStart}>시작하기</PrimaryButton>
-      <PrimaryButton variant="secondary" onClick={onRecords} disabled={offline}>내 기록</PrimaryButton>
+      <div data-progress style={{ ...MS_card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--ink)' }}>
+            스테이지 {MS_num(p.level)} <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--ink-soft)' }}>{MS_THEME_NAMES[GateStage.theme(p.level)]}</span>
+          </span>
+          <span data-tokens style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>토큰 {MS_num(p.tokens)}</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <MS_Stat label="최고 스테이지" value={p.level > 1 ? MS_num(p.level - 1) : '-'} />
+          <MS_Stat label="판수" value={MS_num(p.playCount)} />
+          <MS_Stat label="최대 무리" value={p.bestPeak ? MS_num(p.bestPeak) : '-'} />
+        </div>
+      </div>
+      <UpgradeList progress={p} disabled={store.loading} onBuy={onBuy} />
+      <StoreNotes store={store} offline={offline} />
+      <PrimaryButton onClick={onStart} disabled={store.loading}>시작하기</PrimaryButton>
 
-      <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 16, fontWeight: 600, color: 'var(--ink)' }}>
@@ -117,17 +210,15 @@ function MainScreen({ user, offline = false, onStart, onRecords, onLogin, onLogo
             <PrimaryButton variant="ghost" onClick={onLogin}>로그인(구글)</PrimaryButton>
           </>
         ) : (
-          <>
-            <p style={MS_note}>로그인하면 기록이 저장됩니다.</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <PrimaryButton variant="ghost" onClick={onLogin} disabled={offline}>로그인(구글)</PrimaryButton>
-              <PrimaryButton variant="ghost" onClick={() => setAskName(true)} disabled={offline}>게스트로 시작</PrimaryButton>
-            </div>
-          </>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <PrimaryButton variant="ghost" onClick={onLogin} disabled={offline}>로그인(구글)</PrimaryButton>
+            <PrimaryButton variant="ghost" onClick={() => setAskName(true)} disabled={offline}>게스트로 시작</PrimaryButton>
+          </div>
         )}
+        {!store.persistent && !store.loading && !store.loadFailed && <p data-note="login" style={MS_note}>로그인하면 진행이 저장됩니다</p>}
       </div>
     </ScreenPage>
   );
 }
 
-Object.assign(window, { PrimaryButton, ScreenPage, MainScreen });
+Object.assign(window, { PrimaryButton, ScreenPage, MainScreen, UpgradeList, StoreNotes, MS_THEME_NAMES, MS_num });

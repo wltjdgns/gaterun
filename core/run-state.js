@@ -2,9 +2,11 @@
   const GS = typeof module !== 'undefined' && module.exports ? require('./stage.js') : root.GateStage;
   const LATERAL = 2.5;
 
-  function create(stageNumber, startCount) {
+  function create(stageNumber, startCount, mods = {}) {
     const count = Math.min(GS.CAP, startCount);
     const stage = GS.makeStage(stageNumber);
+    const armor = Math.min(0.8, Math.max(0, Number(mods.armor) || 0));
+    for (const h of stage.hazards) h.perSecond *= 1 - armor;
     // The layout is fixed per stage number; only the enemy follows the crowd brought in, so one-sided play still loses.
     if (stageNumber >= 3) {
       const lazy = Math.max(stage.enemy, GS.laziestOutcome(stage, count, 'left'), GS.laziestOutcome(stage, count, 'right'));
@@ -71,12 +73,9 @@
     return { ...run, y, x, count, peak, passed, wound, status, leftover };
   }
 
-  function nextRun(run) {
-    const next = create(run.stage.n + 1, Math.max(GS.START, run.leftover));
-    return { ...next, peak: Math.max(run.peak, next.peak) };
-  }
+  const report = run => ({ stage: run.stage.n, won: run.status === 'won', leftover: run.leftover || 0, peak: run.peak, gatesPassed: run.passed });
 
-  const api = { create, step, nextRun, LATERAL };
+  const api = { create, step, report, LATERAL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GateRun = api;
 })(typeof window !== 'undefined' ? window : globalThis);
