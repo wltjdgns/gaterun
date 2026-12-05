@@ -1,18 +1,19 @@
-function PrimaryButton({ children, variant = 'primary', disabled = false, onClick }) {
+function PrimaryButton({ children, variant = 'primary', disabled = false, onClick, icon, big = false }) {
   const styles = {
-    primary: { bg: 'var(--accent)', color: 'var(--paper)', border: 'var(--accent)' },
-    secondary: { bg: 'var(--paper-warm)', color: 'var(--ink)', border: 'var(--hairline)' },
-    ghost: { bg: 'transparent', color: 'var(--ink-soft)', border: 'var(--hairline)' },
+    primary: { bg: 'linear-gradient(180deg, var(--accent), var(--accent-deep))', color: 'var(--paper)', border: 'var(--accent-deep)', shadow: '0 4px 0 var(--accent-deep)' },
+    secondary: { bg: 'var(--paper-warm)', color: 'var(--ink)', border: 'var(--hairline)', shadow: '0 3px 0 var(--paper-dark)' },
+    ghost: { bg: 'transparent', color: 'var(--ink-soft)', border: 'var(--hairline)', shadow: 'none' },
   };
   const s = styles[variant] || styles.primary;
   return (
     <button disabled={disabled} onClick={onClick} style={{
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      padding: '12px 14px', fontFamily: 'var(--font-body)', fontSize: 16, fontWeight: 600,
-      background: s.bg, color: s.color, border: `1px solid ${s.border}`,
-      borderRadius: 12, cursor: disabled ? 'not-allowed' : 'pointer',
-      opacity: disabled ? 0.5 : 1, minHeight: 48, width: '100%', boxSizing: 'border-box',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+      padding: '12px 14px', fontFamily: 'var(--font-body)', fontSize: big ? 22 : 16, fontWeight: big ? 800 : 700,
+      background: s.bg, color: s.color, border: `2px solid ${s.border}`, boxShadow: disabled ? 'none' : s.shadow,
+      borderRadius: big ? 18 : 14, cursor: disabled ? 'not-allowed' : 'pointer', letterSpacing: big ? '0.02em' : 0,
+      opacity: disabled ? 0.5 : 1, minHeight: big ? 64 : 48, width: '100%', boxSizing: 'border-box', touchAction: 'manipulation',
     }}>
+      {icon && <UiIcon name={icon} size={big ? 24 : 18} />}
       {children}
     </button>
   );
@@ -46,12 +47,8 @@ function useCoins() {
 function CoinPill() {
   const coins = useCoins();
   return (
-    <span data-coins style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0, padding: '3px 10px', borderRadius: 999,
-      border: '1px solid var(--coin)', background: 'var(--paper)', color: 'var(--ink)',
-      fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: 14, lineHeight: '20px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
-    }}>
-      <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--coin)', flexShrink: 0 }} />
+    <span data-coins style={{ ...MS_money, borderColor: 'var(--coin)' }}>
+      <UiIcon name="coin" size={20} />
       코인 {MS_num(coins)}
     </span>
   );
@@ -77,9 +74,23 @@ const claimDailyCoins = () => coinStatus(Coins.claimDaily());
 
 function MS_Title() {
   return (
-    <div style={{ textAlign: 'center', marginBottom: 16 }}>
-      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)', margin: 0 }}>숫자 게이트 달리기</h1>
-      <p style={{ ...MS_note, marginTop: 6 }}>광고 없이 달리기</p>
+    <div style={{ textAlign: 'center', marginBottom: 4 }}>
+      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)', margin: 0 }}>
+        숫자 게이트 <span style={{ color: 'var(--accent)' }}>달리기</span>
+      </h1>
+      <p style={{ ...MS_note, marginTop: 4 }}>광고 없이 달리기</p>
+    </div>
+  );
+}
+
+// Live scene of the crowd in the stage's theme, with the stage name over it.
+function HeroBanner({ stage, mood = 'run', count = 16, children }) {
+  return (
+    <div data-hero-banner style={{ position: 'relative', height: 'clamp(150px, 26vh, 220px)', borderRadius: 20, overflow: 'hidden', border: '2px solid var(--hairline)', background: 'var(--paper-dark)' }}>
+      <RunHero stage={stage} mood={mood} count={count} />
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '28px 14px 10px', background: 'linear-gradient(180deg, transparent, color-mix(in srgb, var(--paper) 78%, transparent))', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -119,7 +130,18 @@ function MS_NicknameSetup({ user, onNickname, onLogout }) {
   );
 }
 
-const MS_THEME_NAMES = { city: '밤의 도시', desert: '노을 사막', snow: '눈 덮인 산', forest: '숲', sea: '바다 위 다리' };
+const MS_money = {
+  display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '4px 12px 4px 6px', borderRadius: 999,
+  border: '2px solid var(--accent)', background: 'var(--paper)', color: 'var(--ink)',
+  fontFamily: 'var(--font-body)', fontWeight: 800, fontSize: 16, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
+};
+const MS_UPGRADE_LOOK = { start: ['start', 'var(--accent)'], income: ['income', 'var(--coin)'], armor: ['armor', 'var(--gate-good)'] };
+
+function TokenPill({ value }) {
+  return <span data-tokens style={MS_money}><UiIcon name="token" size={20} />토큰 {MS_num(value)}</span>;
+}
+
+const MS_THEME_NAMES = { city: '햇살 도시', desert: '노을 사막', snow: '눈 덮인 산', forest: '숲', sea: '바다 위 다리' };
 const MS_EFFECTS = {
   start: ['시작 무리', lv => GateProgress.startAt(lv) + '명'],
   income: ['받는 토큰', lv => '×' + GateProgress.incomeAt(lv).toFixed(1)],
@@ -127,7 +149,7 @@ const MS_EFFECTS = {
 };
 const MS_BUY_LOCK_MS = 400;
 const MS_num = v => (Number.isFinite(v) ? v.toLocaleString('ko-KR') : '-');
-const MS_card = { background: 'var(--paper-warm)', border: '1px solid var(--hairline)', borderRadius: 16 };
+const MS_card = { background: 'var(--paper-warm)', border: '2px solid var(--hairline)', borderRadius: 18 };
 
 function StoreNotes({ store, offline }) {
   const danger = { ...MS_note, color: 'var(--danger)' };
@@ -168,19 +190,22 @@ function UpgradeList({ progress, disabled = false, onBuy }) {
         const [label, fmt] = MS_EFFECTS[key];
         return (
           <button key={key} data-upgrade={key} disabled={off} onClick={() => buy(key)} style={{
-            ...MS_card, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', minHeight: 56, width: '100%', boxSizing: 'border-box',
+            ...MS_card, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', minHeight: 72, width: '100%', boxSizing: 'border-box',
             textAlign: 'left', fontFamily: 'var(--font-body)', color: 'var(--ink)', cursor: off ? 'not-allowed' : 'pointer',
-            borderColor: flash && flash.key === key ? 'var(--good)' : 'var(--hairline)', touchAction: 'manipulation',
+            borderColor: flash && flash.key === key ? 'var(--good)' : 'var(--hairline)', touchAction: 'manipulation', boxShadow: '0 3px 0 var(--paper-dark)',
           }}>
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ fontSize: 16, fontWeight: 700 }}>{u.name} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink-mute)' }}>{lv}단계</span></span>
+            <span style={{ flexShrink: 0, width: 50, height: 50, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--paper)', color: MS_UPGRADE_LOOK[key][1], border: '2px solid var(--hairline)' }}>
+              <UiIcon name={MS_UPGRADE_LOOK[key][0]} size={30} />
+            </span>
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <span style={{ fontSize: 17, fontWeight: 800 }}>{u.name} <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-mute)' }}>{lv}단계</span></span>
               <span style={{ fontSize: 14, color: flash && flash.key === key ? 'var(--good)' : 'var(--ink-soft)', fontVariantNumeric: 'tabular-nums' }}>
                 {flash && flash.key === key ? flash.text : maxed ? `${label} ${fmt(lv)}` : `${label} ${fmt(lv)} → ${fmt(lv + 1)}`}
               </span>
             </span>
             <span style={{
-              flexShrink: 0, minWidth: 72, textAlign: 'center', padding: '8px 10px', borderRadius: 12, fontWeight: 700, fontSize: 15, fontVariantNumeric: 'tabular-nums',
-              background: off ? 'transparent' : 'var(--accent)', color: off ? 'var(--ink-mute)' : 'var(--paper)', border: '1px solid ' + (off ? 'var(--hairline)' : 'var(--accent)'),
+              flexShrink: 0, minWidth: 80, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '9px 10px', borderRadius: 12, fontWeight: 800, fontSize: 15, fontVariantNumeric: 'tabular-nums',
+              background: off ? 'transparent' : 'linear-gradient(180deg, var(--accent), var(--accent-deep))', color: off ? 'var(--ink-mute)' : 'var(--paper)', border: '2px solid ' + (off ? 'var(--hairline)' : 'var(--accent-deep)'),
             }}>{maxed ? '최대' : `토큰 ${MS_num(cost)}`}</span>
           </button>
         );
@@ -189,10 +214,10 @@ function UpgradeList({ progress, disabled = false, onBuy }) {
   );
 }
 
-function MS_Stat({ label, value }) {
+function MS_Stat({ label, value, icon }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 0 }}>
-      <span style={{ fontSize: 13, color: 'var(--ink-mute)', whiteSpace: 'nowrap' }}>{label}</span>
+      <span style={{ fontSize: 13, color: 'var(--ink-mute)', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 4 }}><UiIcon name={icon} size={14} />{label}</span>
       <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{value}</span>
     </div>
   );
@@ -213,25 +238,25 @@ function MainScreen({ user, offline = false, store, onStart, onBuy, onLogin, onL
   return (
     <ScreenPage width={420}>
       <MS_Title />
-      <div data-progress style={{ ...MS_card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--ink)' }}>
-            스테이지 {MS_num(p.level)} <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--ink-soft)' }}>{MS_THEME_NAMES[GateStage.theme(p.level)]}</span>
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-            <span data-tokens style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>토큰 {MS_num(p.tokens)}</span>
-            <CoinPill />
-          </span>
+      <HeroBanner stage={p.level}>
+        <span style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 800, color: 'var(--ink)', textShadow: '0 2px 0 var(--paper)' }}>
+          스테이지 {MS_num(p.level)} <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-soft)' }}>{MS_THEME_NAMES[GateStage.theme(p.level)]}</span>
+        </span>
+      </HeroBanner>
+      <div data-progress style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <TokenPill value={p.tokens} />
+          <CoinPill />
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-          <MS_Stat label="최고 스테이지" value={p.level > 1 ? MS_num(p.level - 1) : '-'} />
-          <MS_Stat label="판수" value={MS_num(p.playCount)} />
-          <MS_Stat label="최대 무리" value={p.bestPeak ? MS_num(p.bestPeak) : '-'} />
+        <div style={{ ...MS_card, padding: '10px 12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <MS_Stat icon="trophy" label="최고 스테이지" value={p.level > 1 ? MS_num(p.level - 1) : '-'} />
+          <MS_Stat icon="repeat" label="판수" value={MS_num(p.playCount)} />
+          <MS_Stat icon="people" label="최대 무리" value={p.bestPeak ? MS_num(p.bestPeak) : '-'} />
         </div>
       </div>
+      <PrimaryButton big icon="play" onClick={onStart} disabled={store.loading}>시작하기</PrimaryButton>
       <UpgradeList progress={p} disabled={store.loading} onBuy={onBuy} />
       <StoreNotes store={store} offline={offline} />
-      <PrimaryButton onClick={onStart} disabled={store.loading}>시작하기</PrimaryButton>
       <PrimaryButton variant="secondary" onClick={() => GameHub.open()}>다른 게임</PrimaryButton>
 
       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -264,4 +289,4 @@ function MainScreen({ user, offline = false, store, onStart, onBuy, onLogin, onL
   );
 }
 
-Object.assign(window, { PrimaryButton, ScreenPage, MainScreen, UpgradeList, StoreNotes, MS_THEME_NAMES, MS_num, CoinPill, useCoins, coinStatus, grantCoins, earnCoins, claimDailyCoins });
+Object.assign(window, { PrimaryButton, ScreenPage, MainScreen, HeroBanner, TokenPill, UpgradeList, StoreNotes, MS_THEME_NAMES, MS_num, CoinPill, useCoins, coinStatus, grantCoins, earnCoins, claimDailyCoins });
