@@ -1,0 +1,30 @@
+/* 숫자 게이트 달리기 — 짙은 남보라 바탕, 귤색 무리, 초록·빨강 게이트 */
+
+:root {
+  --paper:       #17122E;
+  --paper-warm:  #221B42;
+  --paper-dark:  #2E2658;
+  --hairline:    #4E4488;
+
+  --sky-top:     #120E2A;
+  --sky-horizon: #4A3A86;
+  --sky-glow:    #A98BE8;
+  --tower:       #2C2260;
+  --ground:      #1C1640;
+  --rail:        #8A7FD0;
+  --lane:        #2A2254;
+  --lane-edge:   #6A5DB8;
+
+  --ink:         #F4F1FF;
+  --ink-soft:    #D6CFF5;
+  --ink-mute:    #ACA4D6;
+
+  --accent:      #FF9F43;
+  --good:        #3FD98A;
+  --danger:      #FF6B78;
+  --enemy:       #9C95C6;
+
+  --font-display: "IBM Plex Sans KR", "Pretendard", sans-serif;
+  --font-body:    "IBM Plex Sans KR", "Pretendard", sans-serif;
+  --font-num:     "IBM Plex Sans KR", "Pretendard", sans-serif;
+}
