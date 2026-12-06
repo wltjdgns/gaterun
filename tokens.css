@@ -1,4 +1,4 @@
-/* 숫자 게이트 달리기 — 짙은 파랑 메뉴, 밝은 낮 테마 5개, 귤색 무리, 파랑(좋음)·빨강(나쁨) 게이트 */
+/* 숫자 게이트 달리기 — 짙은 파랑 메뉴(어두운 모드)·옅은 하늘색 메뉴(밝은 모드), 밝은 낮 테마 5개, 귤색 무리, 파랑(좋음)·빨강(나쁨) 게이트 */
 
 :root {
   --paper:       #16245E;
@@ -12,6 +12,9 @@
 
   --accent:      #FF9F43;
   --accent-deep: #C8641E;
+  --accent-ink:  #16245E;   /* 귤색 단추 위 글자 */
+  --accent-text: var(--accent);
+  --coin-text:   var(--coin);
   --good:        #3FD98A;
   --danger:      #FF7A86;
   --enemy:       #B3A8F5;
@@ -88,9 +91,50 @@
   --hub-text-mute:   var(--ink-mute);
   --hub-line:        var(--hairline);
   --hub-accent:      var(--accent);
-  --hub-accent-text: var(--paper);
+  --hub-accent-text: var(--accent-ink);
   --hub-button-bg:   var(--paper);
   --hub-button-text: var(--ink);
   --hub-radius:      12px;
   --hub-font:        var(--font-body);
+}
+
+/* 밝은 모드: 옅은 하늘색 메뉴, 남색 글자, 귤색 단추는 그대로. 장면은 :root 의 낮 하늘 */
+[data-theme="light"] {
+  --paper:       #E6F1FF;
+  --paper-warm:  #FFFFFF;
+  --paper-dark:  #C9DCF6;
+  --hairline:    #93AEDB;
+
+  --ink:         #16245E;
+  --ink-soft:    #2E3D7A;
+  --ink-mute:    #4D5C8C;
+
+  --accent:      #FF9F43;
+  --accent-deep: #E07A1F;
+  --accent-text: #A84800;
+  --good:        #147A46;
+  --danger:      #C42339;
+  --enemy:       #5E4FB8;
+  --coin:        #F5B800;
+  --coin-text:   #845C00;
+
+  --hub-backdrop: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+/* 어두운 모드의 장면: 해 질 녘 하늘·안개·빛. 게이트·무리 색은 그대로 */
+[data-theme="dark"] {
+  --city-sky-top: #2A2F6E;  --city-sky-horizon: #C27593; --city-sky-glow: #FFB98C; --city-fog: #7C7AA6;
+  --city-key: #FFC9A4;      --city-sun: #FFB070;         --city-cloud: #EDA9B5;    --city-far: #4D4F8A;
+
+  --desert-sky-top: #352E70;  --desert-sky-horizon: #E5845E; --desert-sky-glow: #FFC98A; --desert-fog: #B88593;
+  --desert-key: #FFC28E;      --desert-sun: #FFAA55;         --desert-cloud: #F2A48A;    --desert-far: #8C5873;
+
+  --snow-sky-top: #283C7A;  --snow-sky-horizon: #B48CC2; --snow-sky-glow: #FFD3C6; --snow-fog: #A2A8CF;
+  --snow-key: #FFDCCB;      --snow-sun: #FFD2B8;         --snow-cloud: #E8C6DC;    --snow-far: #6C7CB2;
+
+  --forest-sky-top: #253B70;  --forest-sky-horizon: #D2887C; --forest-sky-glow: #FFD09A; --forest-fog: #82989E;
+  --forest-key: #FFD3A8;      --forest-sun: #FFC07A;         --forest-cloud: #EFB2A4;    --forest-far: #4B7472;
+
+  --sea-sky-top: #22377C;  --sea-sky-horizon: #DD8A8E; --sea-sky-glow: #FFC8A2; --sea-fog: #8C90BC;
+  --sea-key: #FFCEAA;      --sea-sun: #FFBA80;         --sea-cloud: #F2AEAE;    --sea-far: #586EA2;
 }

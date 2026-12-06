@@ -160,10 +160,10 @@ function GameScreen({ stage = 1, startCount = GateStage.START, armor = 0, onFini
       <div style={{ flexShrink: 0, width: '100%', maxWidth: wideHud ? 760 : 480 + 24, margin: '0 auto', boxSizing: 'border-box', padding: '8px 12px 6px', display: 'flex', flexDirection: 'column', gap: 7 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ ...GS_pill, color: 'var(--ink)' }}>
-            <UiIcon name="flag" size={18} style={{ color: 'var(--accent)' }} />
+            <UiIcon name="flag" size={18} style={{ color: 'var(--accent-text)' }} />
             <span data-hud="stage" style={{ fontFamily: 'var(--font-display)', fontSize: 16 }}>스테이지 {run.stage.n}</span>
           </span>
-          <span style={{ ...GS_pill, color: 'var(--accent)', borderColor: 'var(--accent-deep)' }}>
+          <span style={{ ...GS_pill, color: 'var(--accent-text)', borderColor: 'var(--accent-deep)' }}>
             <UiIcon name="people" size={18} />
             <span ref={countRef} data-hud="count" style={{ fontSize: 16 }}>무리 {run.count}</span>
           </span>
@@ -194,7 +194,7 @@ function GameScreen({ stage = 1, startCount = GateStage.START, armor = 0, onFini
           <div data-paused style={{ ...GS_cover, background: 'color-mix(in srgb, var(--paper) 70%, transparent)' }} onPointerDown={e => e.stopPropagation()}>
             <div style={GS_card}>
               <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 24, color: 'var(--ink)' }}>일시정지</div>
-              <button style={{ ...GS_button, background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: 'var(--paper)', padding: '0 28px', fontSize: 17, minHeight: 52 }}
+              <button style={{ ...GS_button, background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: 'var(--accent-ink)', padding: '0 28px', fontSize: 17, minHeight: 52 }}
                 onClick={() => setPause(false)}><UiIcon name="play" size={18} />계속하기</button>
             </div>
           </div>

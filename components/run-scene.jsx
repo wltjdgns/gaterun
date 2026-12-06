@@ -22,6 +22,8 @@ const SC_LIGHT = {
   forest: { hemi: 0.42, key: 0.6, amb: 0.06, dir: [4, 9, 6], fog: [38, 120], sun: [28, 32, 15] },
   sea: { hemi: 0.42, key: 0.6, amb: 0.06, dir: [-5, 8, 7], fog: [44, 135], sun: [-18, 22, 17] },
 };
+// Dark mode: the same rig at dusk, a little dimmer, with the sun low over the horizon.
+const SC_duskLight = l => ({ ...l, hemi: l.hemi * 0.9, key: l.key * 0.92, dir: [l.dir[0], l.dir[1] * 0.6, l.dir[2]], sun: [l.sun[0], Math.min(l.sun[1], 16), l.sun[2]] });
 const SC_motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 let SC_support = null;
@@ -45,6 +47,7 @@ function SC_readColors() {
   const get = n => css.getPropertyValue('--' + n).trim();
   const colors = Object.fromEntries(SC_GLOBAL_COLORS.map(n => [n, get(n)]));
   colors.themes = Object.fromEntries(GateStage.THEMES.map(t => [t, Object.fromEntries(SC_THEME_COLORS.map(n => [n, get(t + '-' + n)]))]));
+  colors.dusk = document.documentElement.getAttribute('data-theme') === 'dark';
   return colors;
 }
 
@@ -999,7 +1002,7 @@ function SC_createWorld(canvas, overlay, colors, opts = {}) {
   const enemyLabel = mkLabel('enemy');
 
   // Theme resources: sky, light, fog, ground, road texture, backdrop, roadside kinds, water, snow.
-  let themeName = null, themeRes = null, light = SC_LIGHT.city;
+  let themeName = null, themeRes = null, light = SC_LIGHT.city, atmo = [];
   function disposeTheme() {
     if (!themeRes) return;
     for (const k of themeRes.kinds) for (const { mesh } of k.meshes) { scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }
@@ -1007,13 +1010,14 @@ function SC_createWorld(canvas, overlay, colors, opts = {}) {
     for (const m of themeRes.extra) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
     themeRes = null;
   }
-  function applyTheme(name) {
-    disposeTheme();
+  // Sky, backdrop, fog and light: the part of a theme that follows the light/dark mode.
+  function applyAtmosphere(name) {
+    atmo.forEach(x => x.dispose());
     const t = colors.themes[name];
-    light = SC_LIGHT[name];
-    const textures = [];
-    const tex = c => { const x = new THREE.CanvasTexture(c); x.anisotropy = maxAniso; textures.push(x); return x; };
-    sky.material.map = tex(SC_skyCanvas(t));
+    light = colors.dusk ? SC_duskLight(SC_LIGHT[name]) : SC_LIGHT[name];
+    const tex = c => { const x = new THREE.CanvasTexture(c); x.anisotropy = maxAniso; return x; };
+    atmo = [tex(SC_skyCanvas(t)), tex(SC_backdropCanvas(name, t))];
+    sky.material.map = atmo[0];
     sky.material.needsUpdate = true;
     scene.background = C(t['sky-top']);
     scene.fog.color.set(t.fog);
@@ -1028,10 +1032,22 @@ function SC_createWorld(canvas, overlay, colors, opts = {}) {
     ambient.intensity = light.amb;
     sun.material.color.set(t.sun);
     clouds.material.color.set(t.cloud);
-    backdrop.material.map = tex(SC_backdropCanvas(name, t));
+    backdrop.material.map = atmo[1];
     backdrop.material.map.wrapS = THREE.RepeatWrapping;
     backdrop.material.map.repeat.set(2, 1);
     backdrop.material.needsUpdate = true;
+    if (themeRes && themeRes.water) themeRes.water.mesh.material.specular.set(t['sky-glow']).multiplyScalar(0.35);
+  }
+  function retheme(next) {
+    colors = next;
+    if (themeName) applyAtmosphere(themeName);
+  }
+  function applyTheme(name) {
+    disposeTheme();
+    const t = colors.themes[name];
+    applyAtmosphere(name);
+    const textures = [];
+    const tex = c => { const x = new THREE.CanvasTexture(c); x.anisotropy = maxAniso; textures.push(x); return x; };
     const groundTex = tex(SC_groundCanvas(name, t));
     groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
     groundTex.repeat.set(42, 42);
@@ -1715,6 +1731,7 @@ function SC_createWorld(canvas, overlay, colors, opts = {}) {
   function dispose() {
     disposeStage();
     disposeTheme();
+    atmo.forEach(x => x.dispose());
     for (const g of [crowd, foe, king]) { g.core.dispose(); g.limbs.dispose(); }
     for (const m of [shadowMesh, bitsMesh, clouds, arches, archBeams, poles, flags]) m.dispose();
     labels.forEach(({ tex }) => tex.dispose());
@@ -1728,7 +1745,7 @@ function SC_createWorld(canvas, overlay, colors, opts = {}) {
 
   const setView = next => { view = { side: 0, ...next }; camera.fov = next.fov; camera.updateProjectionMatrix(); updatePointScale(); };
   const motion = () => ({ shake: +shake.toFixed(3), kick: +kick.toFixed(2), fov: +camera.fov.toFixed(2), baseFov: view.fov, roll: +roll.toFixed(3), reduced: !!(SC_motion && SC_motion.matches) });
-  return { renderer, scene, frame, resize, dispose, redrawLabels, setView, degrade, motion, quality: () => quality, theme: () => themeName, figures: () => crowd.top + foe.top };
+  return { renderer, scene, frame, resize, dispose, redrawLabels, retheme, setView, degrade, motion, quality: () => quality, theme: () => themeName, figures: () => crowd.top + foe.top };
 }
 
 // Portrait looks far down the road; wide screens pull the camera in so the crowd stays large and the edges stay clear.
@@ -1762,6 +1779,8 @@ function RunScene({ runRef, fxRef, width, height, paused, onFail }) {
     const lost = e => { e.preventDefault(); alive = false; onFail(); };
     canvas.addEventListener('webglcontextlost', lost);
     if (document.fonts) document.fonts.ready.then(() => { if (alive) world.redrawLabels(); });
+    const onTheme = () => world.retheme(SC_readColors());
+    window.addEventListener('jikeho-theme', onTheme);
     let last = performance.now(), sum = 0, frames = 0, windowStart = last + 1000;
     const loop = now => {
       if (!alive) return;
@@ -1785,6 +1804,7 @@ function RunScene({ runRef, fxRef, width, height, paused, onFail }) {
       alive = false;
       cancelAnimationFrame(raf);
       canvas.removeEventListener('webglcontextlost', lost);
+      window.removeEventListener('jikeho-theme', onTheme);
       worldRef.current = null;
       if (window.__scene === world) window.__scene = null;
       world.dispose();
@@ -1806,17 +1826,21 @@ function RunHero({ stage = 1, mood = 'run', count = 16 }) {
   const ref = React.useRef(null);
   React.useEffect(() => {
     const canvas = ref.current;
-    if (!SC_canUse3D()) {
-      if (typeof RC_drawHero === 'function') RC_drawHero(canvas, stage, mood, count);
-      return;
-    }
+    const flat = () => {
+      const draw = () => { if (typeof RC_drawHero === 'function') RC_drawHero(canvas, stage, mood, count); };
+      draw();
+      window.addEventListener('jikeho-theme', draw);
+      return () => window.removeEventListener('jikeho-theme', draw);
+    };
+    if (!SC_canUse3D()) return flat();
     let world, raf, alive = true;
     try {
       world = SC_createWorld(canvas, null, SC_readColors(), { hero: mood });
     } catch (e) {
-      if (typeof RC_drawHero === 'function') RC_drawHero(canvas, stage, mood, count);
-      return;
+      return flat();
     }
+    const onTheme = () => world.retheme(SC_readColors());
+    window.addEventListener('jikeho-theme', onTheme);
     const st = { n: stage, gates: [], hazards: [], length: 400, enemy: 0, speed: 5 };
     const run = { stage: st, y: 0, x: 0.5, count, passed: 0, status: 'running' };
     const fx = { clashStart: null, clashMs: 1 };
@@ -1834,7 +1858,7 @@ function RunHero({ stage = 1, mood = 'run', count = 16 }) {
       world.frame(run, fx, dt, false);
     };
     raf = requestAnimationFrame(loop);
-    return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); world.dispose(); };
+    return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('jikeho-theme', onTheme); world.dispose(); };
   }, [stage, mood, count]);
   return <canvas key={`${stage}-${mood}-${count}`} ref={ref} data-hero aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%' }} />;
 }

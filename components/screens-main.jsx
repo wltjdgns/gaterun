@@ -1,6 +1,6 @@
 function PrimaryButton({ children, variant = 'primary', disabled = false, onClick, icon, big = false }) {
   const styles = {
-    primary: { bg: 'linear-gradient(180deg, var(--accent), var(--accent-deep))', color: 'var(--paper)', border: 'var(--accent-deep)', shadow: '0 4px 0 var(--accent-deep)' },
+    primary: { bg: 'linear-gradient(180deg, var(--accent), var(--accent-deep))', color: 'var(--accent-ink)', border: 'var(--accent-deep)', shadow: '0 4px 0 var(--accent-deep)' },
     secondary: { bg: 'var(--paper-warm)', color: 'var(--ink)', border: 'var(--hairline)', shadow: '0 3px 0 var(--paper-dark)' },
     ghost: { bg: 'transparent', color: 'var(--ink-soft)', border: 'var(--hairline)', shadow: 'none' },
   };
@@ -76,7 +76,7 @@ function MS_Title() {
   return (
     <div style={{ textAlign: 'center', marginBottom: 4 }}>
       <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)', margin: 0 }}>
-        숫자 게이트 <span style={{ color: 'var(--accent)' }}>달리기</span>
+        숫자 게이트 <span style={{ color: 'var(--accent-text)' }}>달리기</span>
       </h1>
       <p style={{ ...MS_note, marginTop: 4 }}>광고 없이 달리기</p>
     </div>
@@ -134,7 +134,7 @@ const MS_money = {
   border: '2px solid var(--accent)', background: 'var(--paper)', color: 'var(--ink)',
   fontFamily: 'var(--font-body)', fontWeight: 800, fontSize: 16, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
 };
-const MS_UPGRADE_LOOK = { start: ['start', 'var(--accent)'], income: ['income', 'var(--coin)'], armor: ['armor', 'var(--gate-good)'] };
+const MS_UPGRADE_LOOK = { start: ['start', 'var(--accent-text)'], income: ['income', 'var(--coin)'], armor: ['armor', 'var(--gate-good)'] };
 
 function TokenPill({ value }) {
   return <span data-tokens style={MS_money}><UiIcon name="token" size={20} />토큰 {MS_num(value)}</span>;
@@ -204,7 +204,7 @@ function UpgradeList({ progress, disabled = false, onBuy }) {
             </span>
             <span style={{
               flexShrink: 0, minWidth: 80, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '9px 10px', borderRadius: 12, fontWeight: 800, fontSize: 15, fontVariantNumeric: 'tabular-nums',
-              background: off ? 'transparent' : 'linear-gradient(180deg, var(--accent), var(--accent-deep))', color: off ? 'var(--ink-mute)' : 'var(--paper)', border: '2px solid ' + (off ? 'var(--hairline)' : 'var(--accent-deep)'),
+              background: off ? 'transparent' : 'linear-gradient(180deg, var(--accent), var(--accent-deep))', color: off ? 'var(--ink-mute)' : 'var(--accent-ink)', border: '2px solid ' + (off ? 'var(--hairline)' : 'var(--accent-deep)'),
             }}>{maxed ? '최대' : `토큰 ${MS_num(cost)}`}</span>
           </button>
         );

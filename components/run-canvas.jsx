@@ -259,9 +259,13 @@ function RunCanvas({ runRef, fxRef, width, height }) {
 
   React.useEffect(() => {
     const canvas = ref.current;
-    const colors = RC_readColors();
-    const sprites = { crowd: RC_sprites(colors, false), foe: RC_sprites(colors, true) };
-    let raf;
+    let colors, sprites, raf;
+    const read = () => {
+      colors = RC_readColors();
+      sprites = { crowd: RC_sprites(colors, false), foe: RC_sprites(colors, true) };
+    };
+    read();
+    window.addEventListener('jikeho-theme', read);
     const loop = now => {
       raf = requestAnimationFrame(loop);
       const { width: w, height: h } = sizeRef.current;
@@ -277,7 +281,7 @@ function RunCanvas({ runRef, fxRef, width, height }) {
       RC_draw(ctx, run, w, h, colors, sprites, fxRef && fxRef.current, now / 1000);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('jikeho-theme', read); };
   }, []);
 
   return <canvas ref={ref} data-run-canvas style={{ display: 'block', width, height }} />;

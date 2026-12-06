@@ -55,13 +55,13 @@ function ResultScreen({ result, store, offline = false, canDouble = true, onDoub
       <div data-result="tokens" style={{ ...RS_CARD, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
           <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><UiIcon name="token" size={20} />받은 토큰</span>
-          <span style={{ fontSize: 24, fontWeight: 800, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>+{MS_num(detail.total)}</span>
+          <span style={{ fontSize: 24, fontWeight: 800, color: 'var(--accent-text)', fontVariantNumeric: 'tabular-nums' }}>+{MS_num(detail.total)}</span>
         </div>
         {detail.parts.map(([label, value]) => (
           <div key={label} style={RS_LINE}><span>{label}</span><span>{value}</span></div>
         ))}
         {detail.factor > 1 && <div style={RS_LINE}><span>토큰 수입</span><span>×{detail.factor.toFixed(1)}</span></div>}
-        {result.double === 'done' && <div data-doubled style={{ ...RS_LINE, color: 'var(--coin)' }}><span>코인으로 2배</span><span>+{MS_num(detail.total)}</span></div>}
+        {result.double === 'done' && <div data-doubled style={{ ...RS_LINE, color: 'var(--coin-text)' }}><span>코인으로 2배</span><span>+{MS_num(detail.total)}</span></div>}
         <div style={{ ...RS_LINE, borderTop: '1px solid var(--hairline)', paddingTop: 6, color: 'var(--ink)' }}><span>가진 토큰</span><span data-tokens>{MS_num(p.tokens)}</span></div>
       </div>
       <RS_Coins result={result} canDouble={canDouble && !store.loading} onDouble={onDouble} />
