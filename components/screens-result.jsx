@@ -69,6 +69,7 @@ function ResultScreen({ result, store, offline = false, canDouble = true, onDoub
       <UpgradeList progress={p} disabled={store.loading} onBuy={onBuy} />
       <StoreNotes store={store} offline={offline} />
       <PrimaryButton variant="secondary" onClick={onMain}>메인으로</PrimaryButton>
+      <AdSlot place="result" style={{ marginTop: 12 }} />
     </ScreenPage>
   );
 }

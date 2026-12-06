@@ -78,7 +78,7 @@ function MS_Title() {
       <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)', margin: 0 }}>
         숫자 게이트 <span style={{ color: 'var(--accent-text)' }}>달리기</span>
       </h1>
-      <p style={{ ...MS_note, marginTop: 4 }}>광고 없이 달리기</p>
+      <p style={{ ...MS_note, marginTop: 4 }}>중간 광고 없이 달리기</p>
     </div>
   );
 }
@@ -283,6 +283,7 @@ function MainScreen({ user, offline = false, store, onStart, onBuy, onLogin, onL
         )}
         {(!store.persistent || !Coins.persistent()) && !store.loading && !store.loadFailed && <p data-note="login" style={MS_note}>로그인하면 진행과 코인이 저장됩니다</p>}
       </div>
+      <AdSlot place="main" style={{ marginTop: 12 }} />
     </ScreenPage>
   );
 }
